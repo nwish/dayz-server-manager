@@ -28,6 +28,8 @@ The first release. Everything before it was pre-release development (0.1.0).
   restores, wipes and imports are events (`backup-failed`, `operation-failed`) that hooks can send.
 - Monitoring: status, live log, log file viewer, CPU, memory, player and disk charts; an event
   history and hooks to Discord or any webhook, with a kill feed and a live status message.
+- Steam query probe: `GET /api/query` asks the game's query port what the Steam server browser
+  asks it.
 - Access: users with the roles moderator, admin and owner; every change is attributed in the
   history. The UI shows the manager's version.
 

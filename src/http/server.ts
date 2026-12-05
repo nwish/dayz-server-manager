@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { plural } from '../shared/format.js';
 import { RESTART_PLAN_MINUTES } from '../shared/limits.js';
-import type { RconAnswer, ServerAction, Status } from '../shared/types.js';
+import type { QueryProbe, RconAnswer, ServerAction, Status } from '../shared/types.js';
 import { allow } from './access.js';
 import { rconText } from './changes.js';
 import { detached, shortText, type Services } from './routes.js';
@@ -35,6 +35,9 @@ export function serverRoutes(app: FastifyInstance, { store, controller, maintena
     record('changed', 'Planned restart cancelled');
     return { ok: true };
   });
+
+  /** Whether the game answers the way the Steam server browser asks it. */
+  app.get('/api/query', allow('view'), async (): Promise<QueryProbe> => controller.queryProbe());
 
   app.post('/api/updates/check', allow('server'), async () => maintenance.checkUpdates());
 

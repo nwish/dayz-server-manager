@@ -371,6 +371,11 @@ export interface RestartPlan {
   reasons: RestartReason[];
 }
 
+/** What the game's Steam query port answered, or why it did not. */
+export type QueryProbe =
+  | { ok: true; name: string; map: string; players: number; maxPlayers: number; version: string; pingMs: number }
+  | { ok: false; error: string };
+
 /** What the game answered to an RCon command. */
 export interface RconAnswer {
   response: string;
