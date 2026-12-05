@@ -25,7 +25,7 @@ const icon = (shape: ReactNode, [x, y, width, height] = [0, 0, 24, 24]): Icon =>
     );
   };
 
-/** The logo: a can with a bean on it, cropped to its outline. */
+/** The logo: a can with a bean on it, cropped to its outline. The tab icon (`public/favicon.svg`) is the same shape. */
 export const BeansIcon = icon(
   <>
     <ellipse cx="12" cy="5.5" rx="6.5" ry="2.5" />
@@ -36,6 +36,11 @@ export const BeansIcon = icon(
 );
 
 // --- Navigation ------------------------------------------------------------
+
+/** Three lines, for the button that opens the menu of a narrow window. */
+export const MenuIcon = icon(<path d="M4 6h16M4 12h16M4 18h16" />);
+
+export const CloseIcon = icon(<path d="M6 6l12 12M18 6L6 18" />);
 
 export const OverviewIcon = icon(
   <>
