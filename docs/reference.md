@@ -61,6 +61,7 @@ What a change answers:
 | `POST /api/updates/check` | server | Ask Steam now. Answers the updates at once with `checking` set; the check finishes in the background. `409` while an operation runs. |
 | `POST /api/updates/apply` | server | Restart to install what was found. |
 | `POST /api/rcon` | server | `{ command }`, answers `{ response }`. |
+| `GET /api/query` | view | Asks the game's Steam query port from the manager, as the Steam server browser does: `{ ok: true, name, map, players, maxPlayers, version, pingMs }`, or `{ ok: false, error }` while the server is stopped or the port stays silent for 3 seconds. |
 | `GET /api/events?limit=&group=` | view | The history, newest first, 50 by default, at most 2000, optionally of one [group](#events); a crash with `report` while the report is kept. |
 | `GET /api/checks` | view | The config check of the config files as they are now: `{ state: "checked", findings }`, or `{ state: "not-installed" }` or `{ state: "busy" }` while there is nothing at rest to check. |
 | `GET /api/metrics?range=1h\|24h\|7d` | view | Performance samples. |
