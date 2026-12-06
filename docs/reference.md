@@ -98,6 +98,21 @@ are never followed.
 | `GET /api/loot/types?path=` | config | `{ revision, types, duplicates }` of one file of `GET /api/loot`; `404` for any other path. A type is `{ name, nominal, lifetime, restock, min, quantmin, quantmax, cost, flags, category, usage, value, tag }`, a number or `flags` null when the file does not set it. |
 | `PATCH /api/loot/types` | config | `{ path, revision, set, remove }`: `set` replaces the type of that name (the last one) or adds it, `remove` deletes types by name; nothing else in the file changes. Answers like `GET`. `409` with `stale` when the file changed since `revision`, `400` for a name with `"`, `<`, `>` or `&` or a name in both lists. |
 
+### Mod modules
+
+See [Mod modules](mod-modules.md). Each route answers `409` while its mod is not in the mod list. A
+change is written at once while the server is down and answers as listed; while it runs, it stops
+the server, writes and starts it again, and answers `202` (`409` while another operation runs).
+
+| Route | Access | Purpose |
+| --- | --- | --- |
+| `GET /api/modules/:module/settings` | config | The module's settings (`expansion`, `bbp`): `{ pages, files }`. Each page `{ id, title, help?, files, sections }`, each section `{ title, help?, file?, fields }` with the fields described in [Mod modules](mod-modules.md#settings-pages); each file `{ id, path, state, error?, revision?, data? }`, `state` `ok`, `missing` or `invalid`. |
+| `PUT /api/modules/:module/settings` | config | `{ changes, revisions }`: each change `{ file, path, value }`, `revisions` by file. `400` for an unknown or read-only setting or a value its field refuses, `409` with `stale: true` and `file` when a file changed since its revision. Server down: answers the settings; running: `202`, saved through a restart. |
+| `GET /api/modules/cot/admins` | config | `{ admins, roles }`: players with a role besides `everyone` as `{ id, steam64, name, roles }`, and the roles there are. |
+| `POST /api/modules/cot/admins` | config | `{ steam64, roles }`: give a player roles; `409` when the player has one already. Answers the list. |
+| `PUT /api/modules/cot/admins/:id` | config | `{ roles }`: the player's roles besides `everyone`. Answers the list. |
+| `DELETE /api/modules/cot/admins/:id` | config | Leave the player with `everyone` only; the file stays. Answers the list. |
+
 ### Hooks
 
 A hook is returned with the host of its URL and `secretSet`, never with the URL or the secret.
@@ -118,6 +133,9 @@ A hook is returned with the host of its URL and `secretSet`, never with the URL 
 | `POST /api/players/message` | players | `{ message }` to everyone. |
 | `POST /api/players/<slot>/message` | players | `{ guid, message }` to one player. |
 | `POST /api/players/<slot>/kick` | players | `{ guid, reason }`. |
+| `GET /api/players/chat` | players | The runs, newest first: `[{ name, started, current }]`; `started` is the game's local time from the admin log's first line, or null. |
+| `GET /api/players/chat/<name>` | players | The chat of a run: `{ messages: [{ at, channel?, module?, name, text }], truncated }`, the newest 5000 messages. `400` for a name that is not an admin log, `404` for one that is not listed. |
+| `GET /api/players/chat/<name>/download` | players | The whole chat of a run as text. |
 | `GET /api/players/bans` | players | The ban list. |
 | `POST /api/players/bans` | players | `{ player, minutes, reason }`; `player` is a GUID or Steam64 ID, `minutes: 0` is permanent. |
 | `DELETE /api/players/bans/<index>?id=` | players | Removes entry `index`; `id` is the GUID or IP address it must still hold. |
@@ -146,7 +164,7 @@ as the last error.
 | `DELETE /api/backups/<name>` | data | Delete a backup. `409` while an operation runs. |
 | `POST /api/world/wipe` | data | `{ scope }`: `players`, `world` or `all`. `202`. |
 | `GET /api/packages` | data | The package list. |
-| `POST /api/packages` | data | `{ label? }` (at most 40 characters): create a package. `409` while an operation runs, such as a game update with the mission set aside. |
+| `POST /api/packages` | data | `{ label? }` (trimmed, at most 40 characters): create a package. `409` while an operation runs, such as a game update with the mission set aside. |
 | `GET /api/packages/<name>/download` | data | Download a package. |
 | `DELETE /api/packages/<name>` | data | Delete a package. `409` while an operation runs or a package is being staged. |
 | `POST /api/packages/<name>/stage` | data | Stage a package of the package list; `409` while a staged package is being imported. |
