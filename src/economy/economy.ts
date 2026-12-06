@@ -26,6 +26,12 @@ const NOT_ECONOMY = new Set(['addons', 'keys']);
  */
 const nameKey = (name: string) => name.toLowerCase();
 
+/** The number of named entries of a valid file, where its type has countable ones. */
+const entriesOf = (kind: FileKind, content: string): number | null => {
+  const tag = kind && 'type' in kind ? ENTRY_TAG[kind.type] : undefined;
+  return tag && !xmlError(content) ? namedBlocks(content, tag).size : null;
+};
+
 /** The economy folder of a mod, inside the mission. */
 const modFolder = (mod: ModRef) => `${MODS_FOLDER}/${mod.name}`;
 
@@ -56,7 +62,7 @@ export class Economy {
    * What each XML file of a Workshop download is, by its path. Telling it means reading the whole
    * file, so it is read again only when the file's modification time or size changed.
    */
-  private readonly kinds = new Map<string, { stamp: string; kind: FileKind }>();
+  private readonly kinds = new Map<string, { stamp: string; kind: FileKind; entries: number | null }>();
 
   constructor(
     private readonly files: ConfigFiles,
@@ -140,7 +146,7 @@ export class Economy {
   }
 
   /** Economy files in a mod's Workshop download, nothing while it is not downloaded. Notes each file looked at in `seen`. */
-  private shipped(id: string, seen: Set<string>): ({ path: string } & NonNullable<FileKind>)[] {
+  private shipped(id: string, seen: Set<string>): ({ path: string } & ({ type: string; entries: number | null } | { mergeInto: string }))[] {
     const dir = this.modDir(id);
     return walk(dir)
       .filter((relative) => relative.toLowerCase().endsWith('.xml'))
@@ -148,19 +154,22 @@ export class Economy {
       .flatMap((relative) => {
         const file = path.join(dir, relative);
         seen.add(file);
-        const kind = this.kindOf(file);
-        return kind ? [{ path: relative, ...kind }] : [];
+        const { kind, entries } = this.kindOf(file);
+        if (!kind) return [];
+        return [{ path: relative, ...('type' in kind ? { type: kind.type, entries } : kind) }];
       });
   }
 
-  private kindOf(file: string): FileKind {
+  private kindOf(file: string): { kind: FileKind; entries: number | null } {
     const { mtimeMs, size } = fs.statSync(file);
     const stamp = `${mtimeMs}:${size}`;
     const known = this.kinds.get(file);
-    if (known?.stamp === stamp) return known.kind;
-    const kind = size <= MAX_EDIT_BYTES ? fileKind(fs.readFileSync(file, 'utf8')) : null;
-    this.kinds.set(file, { stamp, kind });
-    return kind;
+    if (known?.stamp === stamp) return known;
+    const content = size <= MAX_EDIT_BYTES ? fs.readFileSync(file, 'utf8') : null;
+    const kind = content === null ? null : fileKind(content);
+    const read = { stamp, kind, entries: content === null ? null : entriesOf(kind, content) };
+    this.kinds.set(file, read);
+    return read;
   }
 
   /** Copies a file from a mod's Workshop download into its economy folder and registers it. */
@@ -219,9 +228,7 @@ export class Economy {
 
   /** What a file holds and whether adding it would work, for the viewer; nothing is written. */
   private describeNew(current: Current, folder: string, name: string, content: string): EconomyPreview {
-    const problem = xmlError(content);
     const kind = fileKind(content);
-    const tag = kind && 'type' in kind ? ENTRY_TAG[kind.type] : undefined;
     let refusal: string | null = null;
     try {
       this.admit(current.mission, folder, name, content);
@@ -232,7 +239,7 @@ export class Economy {
     return {
       name,
       kind,
-      entries: tag && !problem ? namedBlocks(content, tag).size : null,
+      entries: entriesOf(kind, content),
       refusal,
       size: Buffer.byteLength(content),
       text: content.slice(0, PREVIEW_CHARS),
