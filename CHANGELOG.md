@@ -32,6 +32,8 @@ The first release. Everything before it was pre-release development (0.1.0).
   asks it.
 - Access: users with the roles moderator, admin and owner; every change is attributed in the
   history. The UI shows the manager's version.
+- Loot editor: Config → Loot edits the loot types of `db/types.xml` and the registered types files
+  in a table, with the limits definitions as choices; a save touches only the edited types.
 
 ### Security
 
