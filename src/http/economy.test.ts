@@ -22,7 +22,7 @@ describe('economy', () => {
 
     const overview = await call('GET', '/api/economy', undefined, cookie);
     expect(overview.body).toEqual({
-      mods: [{ id: '1', title: 'Guns', folder: 'mods/guns', files: [], shipped: [{ path: 'Extras/types.xml', type: 'types', replaced: false }] }],
+      mods: [{ id: '1', title: 'Guns', folder: 'mods/guns', files: [], shipped: [{ path: 'Extras/types.xml', type: 'types', entries: 1, replaced: false }] }],
       misc: { folder: 'misc', files: [] },
       unsorted: [{ folder: 'extra', files: [expect.objectContaining({ name: 'Cars.xml', entries: 1 })] }],
       vanilla: { references: [], missing: [] },
@@ -56,6 +56,38 @@ describe('economy', () => {
     );
     expect(server.restartNotes).toBe(5);
     expect((await call('GET', '/api/economy', undefined, await signedIn('mona', 'moderator'))).status).toBe(403);
+  });
+
+  it('previews an economy file without changing anything, for those who may edit the config', async () => {
+    const { call, cookie, dir, store, server, events, signedIn } = await setUp();
+    const mission = path.join(dir, 'server/mpmissions', store.load().content.mission);
+    fs.mkdirSync(mission, { recursive: true });
+    fs.writeFileSync(path.join(mission, 'cfgeconomycore.xml'), CORE);
+    const { content, revisions } = store.load();
+    await call('PUT', '/api/config/content', { revision: revisions.content, content: { ...content, mods: [{ id: '1', name: 'guns', title: 'Guns' }] } }, cookie);
+    fs.mkdirSync(path.join(dir, 'workshop/1'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'workshop/1/cfgeventspawns.xml'), '<eventposdef></eventposdef>');
+    events.length = 0;
+    server.restartNotes = 0;
+
+    expect((await call('POST', '/api/economy/preview', { modId: '1', path: 'cfgeventspawns.xml' }, cookie)).body).toMatchObject({
+      kind: { mergeInto: 'cfgeventspawns.xml' },
+      text: '<eventposdef></eventposdef>',
+    });
+    expect((await call('POST', '/api/economy/preview', { modId: null, name: 'Cars.xml', content: TYPES }, cookie)).body).toMatchObject({
+      kind: { type: 'types' },
+      entries: 1,
+      refusal: null,
+    });
+    expect((await call('POST', '/api/economy/preview', { modId: null, path: 'cfgeventspawns.xml' }, cookie)).status).toBe(400);
+    expect((await call('POST', '/api/economy/preview', { modId: '1', path: '../x.xml' }, cookie)).status).toBe(400);
+    expect((await call('POST', '/api/economy/preview', { modId: '1', path: 'missing.xml' }, cookie)).status).toBe(404);
+
+    expect(events).toEqual([]);
+    expect(server.restartNotes).toBe(0);
+    expect(fs.existsSync(path.join(mission, 'mods'))).toBe(false);
+    const mona = await signedIn('mona', 'moderator');
+    expect((await call('POST', '/api/economy/preview', { modId: null, name: 'Cars.xml', content: TYPES }, mona)).status).toBe(403);
   });
 
   it('reads and edits the loot types of the types files, refusing a stale save and any other file', async () => {
