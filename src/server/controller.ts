@@ -9,13 +9,12 @@ import type { LogBus } from '../logs.js';
 import type { PlayerTracker } from '../players/tracker.js';
 import { messageOf, plural } from '../shared/format.js';
 import { modTitle } from '../shared/mods.js';
-import type { ConfigCheck, EventData, Finding, ModRef, Progress, QueryProbe, ServerState, Status } from '../shared/types.js';
+import type { ConfigCheck, EventData, Finding, ModRef, Progress, ServerState, Status } from '../shared/types.js';
 import { steamProgress } from '../steam/progress.js';
 import type { SteamCmd } from '../steam/steamcmd.js';
 import { launchArgs, writeBattlEyeCfg, writeServerCfg } from './cfg.js';
 import type { Downtime, StoppedTask, StoppedWork } from './downtime.js';
 import { installMods, mirrorOf } from './mods.js';
-import { probeQuery } from './query.js';
 import { parsePlayers, RconClient } from './rcon.js';
 import type { GameExit, Runner, RunnerStatus, StopSignal } from './runner.js';
 
@@ -339,12 +338,6 @@ export class ServerController implements Downtime {
   async command(command: string): Promise<string> {
     if (!this.rcon.connected) throw new HttpError(409, this.run ? 'RCon is not connected yet, try again in a moment' : 'The server is not running');
     return this.rcon.command(command);
-  }
-
-  /** Asks the game's Steam query port, from this container, what Steam would ask it. */
-  async queryProbe(): Promise<QueryProbe> {
-    if (!this.run) return { ok: false, error: 'The server is not running' };
-    return probeQuery(this.options.rconHost, this.options.ports.query);
   }
 
   private log(text: string): void {

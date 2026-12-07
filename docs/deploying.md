@@ -10,9 +10,7 @@ network. The `.env` settings are described in [Getting started](getting-started.
 - Set `TRUST_PROXY` to match your reverse proxy, see [below](#reverse-proxy).
 - Set `TZ` to your time zone; without it the restart times are in UTC.
 - Open the UDP range of `SERVER_PORTS` (default `2302-2305`) and the UDP `QUERY_PORT` (default
-  `27016`) in the firewall. RCon and the runner are never published. `GET /api/query` shows that
-  the game answers on the query port from inside; whether the port is reachable from the internet
-  only a machine outside can tell, such as the server's entry in the Steam server browser.
+  `27016`) in the firewall. RCon and the runner are never published.
 
 ## Any Docker host
 
