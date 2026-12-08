@@ -1,0 +1,40 @@
+/* The map. */
+
+.map-position {
+  min-width: 14ch;
+  text-align: right;
+}
+
+.map-layers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+.map-swatch {
+  display: inline-block;
+  width: 0.7em;
+  height: 0.7em;
+  margin-right: var(--space-1);
+  border-radius: 50%;
+}
+
+/* Tall enough to see the world, never taller than the window. */
+.map-view {
+  height: clamp(360px, 70vh, 900px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-small);
+}
+
+/* The element is Leaflet's own container, whose background the library sets. */
+.map-view.leaflet-container {
+  background: var(--panel-raised);
+}
+
+.map-grid-label {
+  color: var(--muted);
+  font: 11px var(--mono);
+  text-shadow: 0 0 3px #000;
+  white-space: nowrap;
+}

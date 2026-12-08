@@ -108,6 +108,9 @@ export const FileTreeIcon = icon(
   </>,
 );
 
+/** A folded map, for the map of the world. */
+export const MapIcon = icon(<path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14" />);
+
 /** A loot chest, for the economy files. */
 export const ChestIcon = icon(
   <>

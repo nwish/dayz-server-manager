@@ -25,6 +25,8 @@ import type {
   LogChunk,
   LogFile,
   LogSearch,
+  MapData,
+  MapInfo,
   ModSettings,
   ModSettingsSave,
   MetricRange,
@@ -196,6 +198,11 @@ export const api = {
   writeFile: (path: string, content: string, revision: string | null, force = false) =>
     request<FileSaved>('PUT', '/files/content', { path, content, revision, force }),
   deleteFile: (path: string) => request('DELETE', `/files${query(path)}`),
+
+  mapInfo: () => request<MapInfo>('GET', '/map'),
+  mapData: () => request<MapData>('GET', '/map/data'),
+  /** The address of a map's tiles, with `{z}`, `{x}` and `{y}` for the map view to fill in */
+  mapTileUrl: (map: string) => `/api/map/tiles/${encodeURIComponent(map)}/{z}/{x}/{y}`,
 
   economy: () => request<EconomyOverview>('GET', '/economy'),
   /** Into a mod's folder, or into misc for a mod id of null */
