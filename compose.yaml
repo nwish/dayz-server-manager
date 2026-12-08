@@ -44,6 +44,8 @@ services:
       TRUST_PROXY: ${TRUST_PROXY:-}
       COOKIE_SECURE: ${COOKIE_SECURE:-}
       ALLOW_PRIVATE_HOOKS: ${ALLOW_PRIVATE_HOOKS:-}
+      MAP_TILES_URL: ${MAP_TILES_URL:-}
+      MAP_TILES_MAX_ZOOM: ${MAP_TILES_MAX_ZOOM:-}
       TZ: ${TZ:-UTC}
     expose:
       # Manager UI. Publish it through a reverse proxy with HTTPS.

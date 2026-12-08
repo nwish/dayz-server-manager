@@ -93,6 +93,9 @@ are never followed.
 | `DELETE /api/economy/files?folder=&name=` | config | Delete a file and its registration. |
 | `POST /api/economy/folders/move` | config | `{ from, modId }`: move a folder's files into the mod's folder, or into `misc/` for `modId: null`. `409`, and nothing moved, when a name is taken there. |
 | `POST /api/economy/vanilla` | config | Add the missing vanilla types as a new file in `misc/`. |
+| `GET /api/map` | config | `{ mission, map, tiles }`: `map` is `{ id, name, size }` of the mission's map, or `null` for a mission of a map the manager does not know; `tiles` is `{ maxZoom }`, or `null` without a tile source. |
+| `GET /api/map/data` | config | `{ spawnPoints, events, areas, problems }` of the mission's spawn files, in world metres (`x` east, `z` north): `{ section, group, x, z }` for `cfgplayerspawnpoints.xml`, `{ event, x, z, a }` for `cfgeventspawns.xml` and `{ name, x, z, radius }` for `cfgeffectarea.json`. A missing or unreadable file leaves its list empty and is named in `problems`. `404` for a mission of an unknown map. |
+| `GET /api/map/tiles/:map/:z/:x/:y` | config | One tile picture, fetched from the tile source (see [Map](map.md#tile-source)) and cached by the browser for a day. `404` for a tile outside the tile grid, deeper than `MAP_TILES_MAX_ZOOM`, of an unknown map or that the source does not have; `502` when the source does not answer or does not answer with a picture. |
 
 ### Mod modules
 
