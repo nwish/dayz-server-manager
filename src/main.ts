@@ -18,6 +18,7 @@ import { LogFiles } from './logfiles.js';
 import { LogBus } from './logs.js';
 import { Maintenance } from './maintenance/maintenance.js';
 import { UpdateWatcher } from './maintenance/updates.js';
+import { MapService } from './map/map.js';
 import { Metrics } from './metrics.js';
 import { AccessLists } from './players/access.js';
 import { AdminLog } from './players/adminlog.js';
@@ -90,6 +91,7 @@ const backups = new Backups({
 const crashes = new CrashReports({ dir: env.crashesDir, serverDir: env.serverDir, origin, log: logManager });
 const workshop = new Workshop(() => accounts.values.steamApiKey);
 const economy = new Economy(files, content, (id) => steam.modDir(id));
+const map = new MapService(files, () => content().mission, env.mapTiles);
 const tracker = new PlayerTracker();
 const known = new KnownPlayers(env.playersFile, logManager);
 tracker.on('joined', (player) => known.seen(player));
@@ -188,6 +190,7 @@ const app = buildApp({
   store,
   files,
   economy,
+  map,
   packages,
   controller,
   maintenance,

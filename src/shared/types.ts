@@ -907,3 +907,48 @@ export interface CotAdminInput {
   steam64: string;
   roles: string[];
 }
+
+// --- Map ---------------------------------------------------------------------
+
+/** The map of the current mission and where its picture tiles come from. */
+export interface MapInfo {
+  /** The mission folder the answer is for */
+  mission: string;
+  /** Null for a mission of a map the manager does not know */
+  map: { id: string; name: string; size: number } | null;
+  /** Null without a tile source: the map is then a grid only */
+  tiles: { maxZoom: number } | null;
+}
+
+/** A place a fresh, returning or travelling player can start at, by the group it belongs to. World metres: x east, z north. */
+export interface MapSpawnPoint {
+  section: 'fresh' | 'hop' | 'travel';
+  group: string;
+  x: number;
+  z: number;
+}
+
+/** A position of an event of cfgeventspawns.xml, with its heading in degrees where it has one. */
+export interface MapEventPoint {
+  event: string;
+  x: number;
+  z: number;
+  a: number | null;
+}
+
+/** A contaminated zone of cfgeffectarea.json: a circle of `radius` metres. */
+export interface MapArea {
+  name: string;
+  x: number;
+  z: number;
+  radius: number;
+}
+
+/** What the mission's spawn files place on the map, and what could not be read of them. */
+export interface MapData {
+  spawnPoints: MapSpawnPoint[];
+  events: MapEventPoint[];
+  areas: MapArea[];
+  /** One line for each file that is missing or could not be read */
+  problems: string[];
+}

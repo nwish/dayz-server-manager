@@ -13,6 +13,7 @@ import { dataRoutes } from './data.js';
 import { economyRoutes } from './economy.js';
 import { fileRoutes } from './files.js';
 import { hookRoutes } from './hooks.js';
+import { mapRoutes } from './map.js';
 import { monitoringRoutes } from './monitoring.js';
 import { playerRoutes } from './players.js';
 import type { Routes, Services } from './routes.js';
@@ -42,6 +43,7 @@ const ROUTES: Routes[] = [
   configRoutes,
   fileRoutes,
   economyRoutes,
+  mapRoutes,
   dataRoutes,
   ...MODULE_ROUTES,
 ];

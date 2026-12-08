@@ -21,6 +21,7 @@ import { LogFiles } from '../logfiles.js';
 import { LogBus } from '../logs.js';
 import { Maintenance } from '../maintenance/maintenance.js';
 import { UpdateWatcher } from '../maintenance/updates.js';
+import { MapService } from '../map/map.js';
 import { Metrics } from '../metrics.js';
 import { AccessLists } from '../players/access.js';
 import { Announcer } from '../players/announcer.js';
@@ -246,6 +247,13 @@ function serve({ dir, serverDir, accounts, users, store, files, logs, eventLog, 
     hookRequests.push({ url, body: String(init.body) });
     return new Response(null, { status: 204 });
   };
+  const tileRequests: string[] = [];
+  /** What the stand-in tile source answers with; a test changes it */
+  const tileSource = { status: 200, type: 'image/webp', body: Buffer.from('tile') };
+  const tileFetch: Fetch = async (url) => {
+    tileRequests.push(url);
+    return new Response(tileSource.body, { status: tileSource.status, headers: { 'content-type': tileSource.type } });
+  };
   fs.mkdirSync(path.join(dir, 'ui/assets'), { recursive: true });
   fs.writeFileSync(path.join(dir, 'ui/index.html'), '<div id="root"></div>');
   fs.writeFileSync(path.join(dir, 'ui/assets/app.js'), 'run()');
@@ -293,6 +301,7 @@ function serve({ dir, serverDir, accounts, users, store, files, logs, eventLog, 
       bans: new Bans(serverDir, controller),
       access: new AccessLists(serverDir),
     },
+    map: new MapService(files, () => store.load().content.mission, { url: 'https://tiles.test/{map}/{z}/{x}/{y}.webp', maxZoom: 6 }, tileFetch),
     log: logs,
     logFiles: new LogFiles(serverDir, () => null),
     metrics: new Metrics({
@@ -336,6 +345,8 @@ function serve({ dir, serverDir, accounts, users, store, files, logs, eventLog, 
     app,
     code,
     hookRequests,
+    tileRequests,
+    tileSource,
     steamChecks,
     call,
     login,
