@@ -2,7 +2,6 @@ import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { tempName } from './atomic.js';
-import { parseMapTiles, type MapTiles } from './map/tiles.js';
 import type { Ports } from './server/controller.js';
 import { MIN_PASSWORD_LENGTH } from './shared/roles.js';
 
@@ -24,8 +23,6 @@ interface Env {
   secureCookies: boolean;
   /** ALLOW_PRIVATE_HOOKS: hooks may post to this machine and private networks */
   allowPrivateHooks: boolean;
-  /** MAP_TILES_URL and MAP_TILES_MAX_ZOOM: where the map's picture tiles come from, null for none */
-  mapTiles: MapTiles | null;
   /** The runner in the server container, which runs the game process */
   runnerUrl: string;
   /** The data volume */
@@ -58,7 +55,7 @@ interface Env {
   hooksFile: string;
   /** Crash reports, Markdown */
   crashesDir: string;
-  /** Map tiles kept for the map page, one folder for each map */
+  /** Map tiles kept for the map page, one folder for each map: unpacked from the map packages that were uploaded */
   mapDir: string;
   uiDir: string;
   secrets: EnvSecrets;
@@ -142,7 +139,6 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
     trustProxy: parseTrustProxy(source.TRUST_PROXY ?? ''),
     secureCookies: source.COOKIE_SECURE === 'true',
     allowPrivateHooks: source.ALLOW_PRIVATE_HOOKS === 'true',
-    mapTiles: parseMapTiles(source.MAP_TILES_URL ?? '', source.MAP_TILES_MAX_ZOOM ?? ''),
     runnerUrl: source.RUNNER_URL ?? 'http://server:8090',
     dataDir,
     serverDir: path.join(dataDir, 'server'),

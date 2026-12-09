@@ -247,14 +247,6 @@ function serve({ dir, serverDir, accounts, users, store, files, logs, eventLog, 
     hookRequests.push({ url, body: String(init.body) });
     return new Response(null, { status: 204 });
   };
-  const tileRequests: string[] = [];
-  /** What the stand-in tile source answers with; a test changes it */
-  const tileSource = { status: 200, type: 'image/webp', body: Buffer.from('tile') };
-  const tileFetch: Fetch = async (url) => {
-    tileRequests.push(url);
-    return new Response(tileSource.body, { status: tileSource.status, headers: { 'content-type': tileSource.type } });
-  };
-  const mapTiles = { url: 'https://tiles.test/{map}/{z}/{x}/{y}.webp', maxZoom: 3 };
   fs.mkdirSync(path.join(dir, 'ui/assets'), { recursive: true });
   fs.writeFileSync(path.join(dir, 'ui/index.html'), '<div id="root"></div>');
   fs.writeFileSync(path.join(dir, 'ui/assets/app.js'), 'run()');
@@ -302,7 +294,7 @@ function serve({ dir, serverDir, accounts, users, store, files, logs, eventLog, 
       bans: new Bans(serverDir, controller),
       access: new AccessLists(serverDir),
     },
-    map: new MapService(files, () => store.load().content.mission, mapTiles, path.join(dir, 'maps'), tileFetch),
+    map: new MapService(files, () => store.load().content.mission, path.join(dir, 'maps')),
     log: logs,
     logFiles: new LogFiles(serverDir, () => null),
     metrics: new Metrics({
@@ -346,8 +338,6 @@ function serve({ dir, serverDir, accounts, users, store, files, logs, eventLog, 
     app,
     code,
     hookRequests,
-    tileRequests,
-    tileSource,
     steamChecks,
     call,
     login,

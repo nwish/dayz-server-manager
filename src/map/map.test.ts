@@ -1,13 +1,11 @@
 import fs from 'node:fs';
+import { Readable } from 'node:stream';
 import { describe, expect, it } from 'vitest';
 import type { ConfigFiles } from '../config/files.js';
-import type { Fetch } from '../fetch.js';
-import type { TileDownload } from '../shared/types.js';
-import { testFolder } from '../testing.js';
+import { tarGz, testFolder } from '../testing.js';
 import { MapService } from './map.js';
 import { mapOfMission } from './maps.js';
 import { parseEffectAreas, parseEventSpawns, parseSpawnPoints } from './spawns.js';
-import { parseMapTiles, tileUrl } from './tiles.js';
 
 describe('maps', () => {
   it('knows a map by the end of the mission folder name', () => {
@@ -15,27 +13,6 @@ describe('maps', () => {
     expect(mapOfMission('MyMission.Enoch')).toBe('enoch');
     expect(mapOfMission('empty.test')).toBeNull();
     expect(mapOfMission('toString')).toBeNull();
-  });
-});
-
-describe('tile source', () => {
-  it('takes a template with the tile placeholders, and none as no pictures', () => {
-    expect(parseMapTiles('', '')).toBeNull();
-    expect(parseMapTiles('https://tiles.example/{map}/{z}/{x}/{y}.webp', '')).toEqual({ url: 'https://tiles.example/{map}/{z}/{x}/{y}.webp', maxZoom: 6 });
-    expect(parseMapTiles('http://10.0.0.5:8080/{z}/{x}/{y}.png', '4')?.maxZoom).toBe(4);
-  });
-
-  it('refuses a template that cannot work, naming the setting', () => {
-    expect(() => parseMapTiles('https://tiles.example/{z}/{x}.webp', '')).toThrow('MAP_TILES_URL must contain {y}');
-    expect(() => parseMapTiles('ftp://tiles.example/{z}/{x}/{y}', '')).toThrow('http:// or https://');
-    expect(() => parseMapTiles('not a url {z}{x}{y}', '')).toThrow('not a valid URL');
-    expect(() => parseMapTiles('https://tiles.example/{z}/{x}/{y}', '13')).toThrow('MAP_TILES_MAX_ZOOM');
-    expect(() => parseMapTiles('https://tiles.example/{z}/{x}/{y}', 'deep')).toThrow('MAP_TILES_MAX_ZOOM');
-  });
-
-  it('fills in every placeholder', () => {
-    const tiles = { url: 'https://t.example/{map}/{z}/{x}/{y}.webp?z={z}', maxZoom: 6 };
-    expect(tileUrl(tiles, 'enoch', 3, 4, 5)).toBe('https://t.example/enoch/3/4/5.webp?z=3');
   });
 });
 
@@ -99,99 +76,97 @@ describe('spawn files', () => {
   });
 });
 
-describe('map tiles', () => {
-  const { at, exists } = testFolder();
-  const SOURCE = { url: 'https://tiles.test/{map}/{z}/{x}/{y}.webp', maxZoom: 2 };
-  /** Tiles of levels 0 to 2: 1 + 4 + 16 */
-  const TOTAL = 21;
+describe('map packages', () => {
+  const { at, exists, text } = testFolder();
+  const service = () => new MapService({} as ConfigFiles, () => 'dayzOffline.enoch', at('maps'));
+  const meta = (extra: object = {}) => ({ name: 'meta.json', body: JSON.stringify({ map: 'enoch', type: 'image/webp', maxZoom: 2, ...extra }) });
+  const pack = (...entries: Parameters<typeof tarGz>[0]) => Readable.from([tarGz(entries)]);
+  /** A package of the tiles of levels 0 and 1 of Livonia */
+  const livonia = () => pack(meta({ maxZoom: 1 }), { name: '0/', type: 'directory' }, { name: '0/0/0.webp', body: 'north-west' }, { name: '1/1/0.webp', body: 'north-east' }, { name: '1/0/1.webp', body: 'south-west' });
 
-  const picture = (body = 'tile') => new Response(body, { headers: { 'content-type': 'image/webp' } });
-  const service = (fetchFn: Fetch, source: typeof SOURCE | null = SOURCE) =>
-    new MapService({} as ConfigFiles, () => 'dayzOffline.enoch', source, at('maps'), fetchFn);
-  /** Starts a download and waits for how it ends. */
-  const downloaded = (map: MapService) => new Promise<TileDownload>((resolve) => map.startDownload(resolve));
+  it('keeps the tiles of an uploaded package, as they are asked for: x from the west, y from the north', async () => {
+    const map = service();
+    expect(map.info()).toMatchObject({ tiles: null });
+    expect(await map.upload(livonia())).toEqual({ map: 'enoch', tiles: 3, maxZoom: 1 });
 
-  it('keeps a tile it fetched and serves it again without the tile source, also when none is set any more', async () => {
-    const requests: string[] = [];
-    const first = service(async (url) => {
-      requests.push(url);
-      return picture();
-    });
-    expect(first.info()).toMatchObject({ tiles: { maxZoom: 2 }, source: true, saved: 'none' });
-    expect((await first.tile('enoch', 1, 1, 0))?.body.toString()).toBe('tile');
-    expect((await first.tile('enoch', 1, 1, 0))?.type).toBe('image/webp');
-    expect(requests).toEqual(['https://tiles.test/enoch/1/1/0.webp']);
-    expect(first.info().saved).toBe('some');
-
-    // Another manager with no tile source, as after the setting was removed: what was kept is still there.
-    const without = service(async () => picture('never'), null);
-    expect(without.info()).toMatchObject({ tiles: { maxZoom: 2 }, source: false, saved: 'some' });
-    expect((await without.tile('enoch', 1, 1, 0))?.body.toString()).toBe('tile');
-    expect(await without.tile('enoch', 1, 0, 0)).toBeNull();
+    expect(map.info().tiles).toMatchObject({ maxZoom: 1 });
+    expect(map.tile('enoch', 0, 0, 0)).toEqual({ type: 'image/webp', body: Buffer.from('north-west') });
+    expect(map.tile('enoch', 1, 1, 0)?.body.toString()).toBe('north-east');
+    expect(map.tile('enoch', 1, 0, 1)?.body.toString()).toBe('south-west');
+    // No tile there, outside the grid, or deeper than the package goes.
+    expect(map.tile('enoch', 1, 1, 1)).toBeNull();
+    expect(map.tile('enoch', 1, 2, 0)).toBeNull();
+    expect(map.tile('enoch', 2, 0, 0)).toBeNull();
+    // Nothing is left of the upload next to the tiles.
+    expect(fs.readdirSync(at('maps'))).toEqual(['enoch']);
+    expect(JSON.parse(text('maps/enoch/meta.json'))).toEqual({ type: 'image/webp', maxZoom: 1 });
   });
 
-  it('has no tiles at all without a source and nothing kept', async () => {
-    const map = service(async () => picture(), null);
-    expect(map.info()).toMatchObject({ tiles: null, source: false, saved: 'none' });
-    await expect(map.tile('enoch', 0, 0, 0)).rejects.toMatchObject({ status: 404 });
-    expect(() => map.startDownload(() => {})).toThrow('No tile source is set');
+  it('serves nothing for a map without tiles, and an upload for another map leaves this one alone', async () => {
+    const map = service();
+    expect(() => map.tile('sakhal', 0, 0, 0)).toThrow('No tiles of this map are uploaded');
+    expect(() => map.tile('elsewhere', 0, 0, 0)).toThrow('Unknown map');
+    await map.upload(livonia());
+    await map.upload(pack(meta({ map: 'sakhal', type: 'image/png', maxZoom: 0 }), { name: '0/0/0.png', body: 'sakhal' }));
+    expect(map.tile('enoch', 0, 0, 0)?.body.toString()).toBe('north-west');
+    expect(map.tile('sakhal', 0, 0, 0)).toEqual({ type: 'image/png', body: Buffer.from('sakhal') });
   });
 
-  it('downloads every tile once, and a second download only fetches what is missing', async () => {
-    const requests: string[] = [];
-    const map = service(async (url) => {
-      requests.push(url);
-      // The source has no tile in the corner of the deepest level.
-      return url.endsWith('/2/3/3.webp') ? new Response(null, { status: 404 }) : picture();
-    });
-    const status = await downloaded(map);
-    expect(status).toEqual({ state: 'done', map: 'enoch', done: TOTAL, total: TOTAL, missing: 1, failed: 0, error: null });
-    expect(requests).toHaveLength(TOTAL);
-    expect(exists('maps/enoch/2/0/0.tile')).toBe(true);
-    expect(exists('maps/enoch/2/3/3.tile')).toBe(false);
-    // Not complete while the source lacks a tile.
-    expect(map.info().saved).toBe('some');
-
-    requests.length = 0;
-    await downloaded(map);
-    expect(requests).toEqual(['https://tiles.test/enoch/2/3/3.webp']);
+  it('replaces all the tiles of a map by those of a new package', async () => {
+    const map = service();
+    await map.upload(livonia());
+    await map.upload(pack(meta({ maxZoom: 0 }), { name: '0/0/0.webp', body: 'new' }));
+    expect(map.tile('enoch', 0, 0, 0)?.body.toString()).toBe('new');
+    expect(exists('maps/enoch/1/1/0.tile')).toBe(false);
+    expect(map.info().tiles).toMatchObject({ maxZoom: 0 });
   });
 
-  it('says all is kept once a download found every tile', async () => {
-    const map = service(async () => picture());
-    expect(await downloaded(map)).toMatchObject({ state: 'done', missing: 0, failed: 0 });
-    expect(map.info().saved).toBe('all');
-    expect(JSON.parse(fs.readFileSync(at('maps/enoch/meta.json'), 'utf8'))).toEqual({ type: 'image/webp', maxZoom: 2, complete: true });
+  it('refuses a package that is not valid, changing nothing', async () => {
+    const map = service();
+    await map.upload(livonia());
+    const refused = async (reason: string, upload: Readable) => {
+      await expect(map.upload(upload), reason).rejects.toMatchObject({ status: 400, message: expect.stringContaining(reason) });
+      expect(map.tile('enoch', 0, 0, 0)?.body.toString()).toBe('north-west');
+      expect(fs.readdirSync(at('maps'))).toEqual(['enoch']);
+    };
+    await refused('Not a valid map package', Readable.from([Buffer.from('not gzip')]));
+    await refused('meta.json must be the first entry', pack({ name: '0/0/0.webp', body: 'x' }, meta()));
+    await refused('meta.json is missing', pack());
+    await refused('meta.json: map:', pack(meta({ map: 'elsewhere' }), { name: '0/0/0.webp' }));
+    await refused('meta.json: type:', pack(meta({ type: 'image/svg+xml' }), { name: '0/0/0.svg', body: '<svg/>' }));
+    await refused('meta.json: maxZoom:', pack(meta({ maxZoom: 9 }), { name: '0/0/0.webp' }));
+    await refused('the package has no tiles', pack(meta()));
+    // Tiles outside the grid or in no tile form, which a tile of the browser could never ask for.
+    await refused('not a tile inside the grid', pack(meta({ maxZoom: 1 }), { name: '1/2/0.webp' }));
+    await refused('not a tile inside the grid', pack(meta({ maxZoom: 1 }), { name: '2/0/0.webp' }));
+    await refused('not a tile inside the grid', pack(meta(), { name: '0/0/00.webp' }));
+    await refused('not a tile inside the grid', pack(meta(), { name: 'tiles/0/0/0.webp' }));
+    await refused('the tile is in the package twice', pack(meta(), { name: '0/0/0.webp' }, { name: '0/0/0.png' }));
+    await refused('too large for a tile', pack(meta(), { name: '0/0/0.webp', body: Buffer.alloc(2 * 1024 * 1024 + 1) }));
+    // Nothing that could write outside the folder of the map.
+    await refused('path not allowed', pack(meta(), { name: '../0/0/0.webp' }));
+    await refused('path not allowed', pack(meta(), { name: '/0/0/0.webp' }));
+    await refused('links and special files are not allowed', pack(meta(), { name: '0/0/0.webp', type: 'symlink' }));
   });
 
-  it('stops by itself when tile after tile fails', async () => {
-    let asked = 0;
-    const map = service(async () => {
-      asked++;
-      throw new Error('connection refused');
-    });
-    const status = await downloaded(map);
-    expect(status.state).toBe('failed');
-    expect(status.error).toContain('Stopped after 10 tiles in a row failed: The tile source did not answer: connection refused');
-    // The tiles already asked for when it stopped finish, no more are begun.
-    expect(asked).toBeLessThan(TOTAL);
-    expect(map.info().saved).toBe('none');
-  });
+  it('removes the work folder of an upload that was interrupted, and refuses a second upload while one runs', async () => {
+    fs.mkdirSync(at('maps/.tmp-left'), { recursive: true });
+    const map = service();
+    expect(exists('maps/.tmp-left')).toBe(false);
 
-  it('refuses a second download while one runs, and can be cancelled', async () => {
     let release!: () => void;
     const gate = new Promise<void>((resolve) => (release = resolve));
-    const map = service(async () => {
-      await gate;
-      return picture();
-    });
-    expect(() => map.cancelDownload()).toThrow('No download is running');
-    const ended = downloaded(map);
-    expect(map.status().state).toBe('running');
-    expect(() => map.startDownload(() => {})).toThrow('already running');
-    map.cancelDownload();
+    const slow = Readable.from(
+      (async function* () {
+        await gate;
+        yield tarGz([meta({ maxZoom: 0 }), { name: '0/0/0.webp', body: 'x' }]);
+      })(),
+    );
+    const first = map.upload(slow);
+    await expect(map.upload(livonia())).rejects.toMatchObject({ status: 409 });
     release();
-    expect(await ended).toMatchObject({ state: 'cancelled', error: null });
-    expect(map.info().saved).toBe('some');
+    expect(await first).toMatchObject({ tiles: 1 });
+    // The first is over: the next one goes through.
+    expect(await map.upload(livonia())).toMatchObject({ tiles: 3 });
   });
 });

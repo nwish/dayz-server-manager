@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { gzipSync } from 'node:zlib';
 import { afterAll, beforeEach } from 'vitest';
 import { scanTar } from './data/tar.js';
 import { HttpError } from './errors.js';
@@ -33,6 +34,26 @@ export async function entriesOf(archive: string): Promise<string[]> {
   const entries: string[] = [];
   await scanTar(archive, (entry) => void entries.push(entry.path));
   return entries;
+}
+
+/**
+ * A `.tar.gz` of the given entries in their order, written by hand so that a test can make what tar
+ * would not: any name, any order, links. A name must fit the 100 characters of a plain header.
+ */
+export function tarGz(entries: { name: string; body?: string | Buffer; type?: 'file' | 'directory' | 'symlink' }[]): Buffer {
+  const parts = entries.flatMap(({ name, body = '', type = 'file' }) => {
+    const content = Buffer.from(body);
+    const header = Buffer.alloc(512);
+    header.write(name, 0, 100, 'utf8');
+    header.write('0000644\0', 100);
+    header.write(`${content.length.toString(8).padStart(11, '0')}\0`, 124);
+    header.fill(' ', 148, 156);
+    header.write({ file: '0', directory: '5', symlink: '2' }[type], 156);
+    header.write('ustar\u000000', 257, 'latin1');
+    header.write(`${header.reduce((sum, byte) => sum + byte, 0).toString(8).padStart(6, '0')}\0 `, 148);
+    return [header, content, Buffer.alloc(Math.ceil(content.length / 512) * 512 - content.length)];
+  });
+  return gzipSync(Buffer.concat([...parts, Buffer.alloc(1024)]));
 }
 
 /** A path for a file in a new temp folder; the file itself does not exist yet. */

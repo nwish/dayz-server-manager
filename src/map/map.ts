@@ -1,71 +1,60 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { tempName } from '../atomic.js';
+import type { Readable } from 'node:stream';
 import type { ConfigFiles } from '../config/files.js';
+import { receive } from '../data/archives.js';
+import { extract } from '../data/tar.js';
 import { HttpError } from '../errors.js';
-import type { Fetch } from '../fetch.js';
 import { missionPath } from '../server/layout.js';
 import { messageOf } from '../shared/format.js';
-import type { MapData, MapInfo, TileDownload } from '../shared/types.js';
+import type { MapData, MapInfo, UploadedTiles } from '../shared/types.js';
 import { isMapId, MAPS, mapOfMission, type MapId } from './maps.js';
+import { isInGrid, readMapPackage, type MapPackage } from './package.js';
 import { EFFECT_AREAS_FILE, EVENT_SPAWNS_FILE, parseEffectAreas, parseEventSpawns, parseSpawnPoints, SPAWN_POINTS_FILE } from './spawns.js';
-import { tileUrl, type MapTiles } from './tiles.js';
 
-/** A tile is a small picture; anything larger is not one. */
-const MAX_TILE_BYTES = 2 * 1024 * 1024;
-const TILE_TIMEOUT_MS = 10_000;
-/** Tiles asked of the tile source at the same time while a map is downloaded */
-const DOWNLOAD_CONCURRENCY = 8;
-/** A download stops when this many tiles in a row could not be fetched: the source is down or the template is wrong. */
-const DOWNLOAD_FAILURE_LIMIT = 10;
+/** The largest map package that is received; the four maps of the game take 27 to 60 MB each. */
+const MAX_UPLOAD_BYTES = 512 * 1024 ** 2;
+/** Work folders of an upload that was interrupted, in the folder of the maps */
+const WORK_PREFIX = '.tmp-';
+const META = 'meta.json';
 
-/** A tile as the tile source answered it. */
+/** A tile as it is kept. */
 export interface Tile {
   type: string;
   body: Buffer;
 }
 
-/** What is known of a map's tiles saved on the manager: their picture type and the deepest level they go to. */
+/** What is known of a map's tiles kept on the manager: their picture type and the deepest level they go to. */
 interface SavedTiles {
   type: string;
   maxZoom: number;
-  /** A download ran through and found every tile */
-  complete: boolean;
 }
 
-const META = 'meta.json';
-
-/** The number of tiles of a square world with `maxZoom` + 1 levels: level `z` has 4^z. */
-const tileCount = (maxZoom: number) => (4 ** (maxZoom + 1) - 1) / 3;
-
-/** Every tile of every level up to `maxZoom`, coarse levels first. */
-function* allTiles(maxZoom: number): Generator<[number, number, number]> {
-  for (let z = 0; z <= maxZoom; z++) {
-    for (let x = 0; x < 2 ** z; x++) for (let y = 0; y < 2 ** z; y++) yield [z, x, y];
-  }
+/** The tiles of a map as they are kept now; `version` changes with every upload. */
+interface KeptTiles extends SavedTiles {
+  version: number;
 }
-
-const idle = (): TileDownload => ({ state: 'idle', map: null, done: 0, total: 0, missing: 0, failed: 0, error: null });
 
 /**
  * The map of the current mission: its size, what the mission's spawn files place on it, and its
- * picture tiles. Tiles are served from the manager's own folder. Where one is not there yet, it is
- * fetched from the tile source the operator configured and kept, so the browser only ever talks to
- * the manager and a map once seen is there without the source; a whole map can be downloaded in one go.
+ * picture tiles. The tiles come from map packages an operator uploads; each is unpacked into the
+ * manager's own folder, one folder for each map, and the browser asks the manager for them.
  */
 export class MapService {
-  private download: TileDownload = idle();
-  private stopDownload: AbortController | null = null;
+  private uploading = false;
 
   constructor(
     private readonly files: ConfigFiles,
     private readonly mission: () => string,
-    /** Where tiles come from, null for none */
-    private readonly source: MapTiles | null,
     /** Where tiles are kept: one folder for each map */
     private readonly dir: string,
-    private readonly fetchFn: Fetch = (url, init) => fetch(url, init),
-  ) {}
+  ) {
+    if (fs.existsSync(dir)) {
+      for (const entry of fs.readdirSync(dir)) {
+        if (entry.startsWith(WORK_PREFIX)) fs.rmSync(path.join(dir, entry), { recursive: true, force: true });
+      }
+    }
+  }
 
   private folder(map: MapId): string {
     return path.join(this.dir, map);
@@ -75,42 +64,23 @@ export class MapService {
     return path.join(this.folder(map), String(z), String(x), `${y}.tile`);
   }
 
-  private saved(map: MapId): SavedTiles | null {
+  private saved(map: MapId): KeptTiles | null {
     try {
-      const meta: unknown = JSON.parse(fs.readFileSync(path.join(this.folder(map), META), 'utf8'));
-      const { type, maxZoom, complete } = meta as Partial<SavedTiles>;
-      if (typeof type === 'string' && Number.isInteger(maxZoom) && typeof complete === 'boolean') return { type, maxZoom: maxZoom!, complete };
+      const file = path.join(this.folder(map), META);
+      const meta: unknown = JSON.parse(fs.readFileSync(file, 'utf8'));
+      const { type, maxZoom } = meta as Partial<SavedTiles>;
+      if (typeof type === 'string' && Number.isInteger(maxZoom)) return { type, maxZoom: maxZoom!, version: Math.trunc(fs.statSync(file).mtimeMs) };
     } catch {
       // No tiles kept yet, or a file that is not ours.
     }
     return null;
   }
 
-  private remember(map: MapId, meta: SavedTiles): void {
-    const file = path.join(this.folder(map), META);
-    const temp = tempName(file);
-    fs.mkdirSync(this.folder(map), { recursive: true });
-    fs.writeFileSync(temp, JSON.stringify(meta));
-    fs.renameSync(temp, file);
-  }
-
-  /** The deepest level of a map's tiles: the tile source's setting, else what was saved. Null without tiles. */
-  private maxZoomOf(map: MapId): number | null {
-    return this.source?.maxZoom ?? this.saved(map)?.maxZoom ?? null;
-  }
-
   info(): MapInfo {
     const mission = this.mission();
     const id = mapOfMission(mission);
-    const maxZoom = id && this.maxZoomOf(id);
     const kept = id && this.saved(id);
-    return {
-      mission,
-      map: id && { id, ...MAPS[id] },
-      tiles: maxZoom === null || maxZoom === undefined ? null : { maxZoom },
-      source: this.source !== null,
-      saved: kept ? (kept.complete ? 'all' : 'some') : 'none',
-    };
+    return { mission, map: id && { id, ...MAPS[id] }, tiles: kept ? { maxZoom: kept.maxZoom, version: kept.version } : null };
   }
 
   /** The positions in the mission's spawn files. A file that is missing or broken is named in `problems` and leaves its part empty. */
@@ -136,43 +106,12 @@ export class MapService {
     return data;
   }
 
-  /** One tile from the source, null where the source has none. Throws 502 when the source fails. */
-  private async fetchTile(map: MapId, z: number, x: number, y: number): Promise<Tile | null> {
-    if (!this.source) throw new HttpError(404, 'No tile source is set');
-    let response: Response;
-    try {
-      response = await this.fetchFn(tileUrl(this.source, map, z, x, y), { signal: AbortSignal.timeout(TILE_TIMEOUT_MS) });
-    } catch (error) {
-      throw new HttpError(502, `The tile source did not answer: ${messageOf(error)}`);
-    }
-    if (response.status === 404) return null;
-    if (!response.ok) throw new HttpError(502, `The tile source answered ${response.status}`);
-    const type = response.headers.get('content-type') ?? '';
-    if (!type.startsWith('image/')) throw new HttpError(502, 'The tile source did not answer with a picture');
-    const body = Buffer.from(await response.arrayBuffer());
-    if (body.length > MAX_TILE_BYTES) throw new HttpError(502, 'The tile source answered with a file that is too large for a tile');
-    return { type, body };
-  }
-
-  /** Keeps a tile, and what is needed to serve it again. */
-  private keep(map: MapId, z: number, x: number, y: number, tile: Tile): void {
-    const file = this.tileFile(map, z, x, y);
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    const temp = tempName(file);
-    try {
-      fs.writeFileSync(temp, tile.body);
-      fs.renameSync(temp, file);
-    } finally {
-      fs.rmSync(temp, { force: true });
-    }
-    const maxZoom = this.maxZoomOf(map)!;
+  /** One tile of a map; null where the map has none there. Throws 404 for a map without tiles. */
+  tile(map: string, z: number, x: number, y: number): Tile | null {
+    if (!isMapId(map)) throw new HttpError(404, 'Unknown map');
     const known = this.saved(map);
-    if (known?.type !== tile.type || known.maxZoom !== maxZoom) this.remember(map, { type: tile.type, maxZoom, complete: false });
-  }
-
-  private local(map: MapId, z: number, x: number, y: number): Tile | null {
-    const known = this.saved(map);
-    if (!known) return null;
+    if (!known) throw new HttpError(404, 'No tiles of this map are uploaded');
+    if (!isInGrid(known.maxZoom, z, x, y)) return null;
     try {
       return { type: known.type, body: fs.readFileSync(this.tileFile(map, z, x, y)) };
     } catch {
@@ -180,78 +119,48 @@ export class MapService {
     }
   }
 
-  /** One tile of a map: the one kept, else one from the tile source, which is then kept. Null where there is none. */
-  async tile(map: string, z: number, x: number, y: number): Promise<Tile | null> {
-    if (!isMapId(map)) throw new HttpError(404, 'Unknown map');
-    const maxZoom = this.maxZoomOf(map);
-    if (maxZoom === null) throw new HttpError(404, 'No tiles are saved and no tile source is set');
-    if (z > maxZoom || x >= 2 ** z || y >= 2 ** z) return null;
-    const kept = this.local(map, z, x, y);
-    if (kept || !this.source) return kept;
-    const tile = await this.fetchTile(map, z, x, y);
-    if (tile) this.keep(map, z, x, y, tile);
-    return tile;
-  }
-
-  status(): TileDownload {
-    return { ...this.download };
-  }
-
   /**
-   * Begins to download every tile of the current mission's map from the tile source, those not kept
-   * yet; the answer is the state at the start and `status` follows it. `finished` hears how it ended.
+   * Takes a map package, a `.tar.gz` of the tiles of one map (see `readMapPackage`), and replaces
+   * the tiles kept for that map with them. A package that is not valid changes nothing.
    */
-  startDownload(finished: (status: TileDownload) => void): TileDownload {
-    const map = mapOfMission(this.mission());
-    if (map === null) throw new HttpError(404, `${this.mission()} is not a mission of a map the manager knows`);
-    if (!this.source) throw new HttpError(409, 'No tile source is set');
-    if (this.download.state === 'running') throw new HttpError(409, 'A download is already running');
-    const { maxZoom } = this.source;
-    this.download = { state: 'running', map, done: 0, total: tileCount(maxZoom), missing: 0, failed: 0, error: null };
-    const stop = (this.stopDownload = new AbortController());
-    void this.runDownload(map, maxZoom, stop.signal).then(() => finished(this.status()));
-    return this.status();
-  }
-
-  cancelDownload(): void {
-    if (this.download.state !== 'running') throw new HttpError(409, 'No download is running');
-    this.stopDownload?.abort();
-  }
-
-  private async runDownload(map: MapId, maxZoom: number, signal: AbortSignal): Promise<void> {
-    const tiles = allTiles(maxZoom);
-    let inARow = 0;
-    let type: string | null = null;
-    const work = async () => {
-      for (let next = tiles.next(); !next.done && !signal.aborted; next = tiles.next()) {
-        const [z, x, y] = next.value;
-        try {
-          if (!fs.existsSync(this.tileFile(map, z, x, y))) {
-            const tile = await this.fetchTile(map, z, x, y);
-            if (tile) {
-              this.keep(map, z, x, y, tile);
-              type = tile.type;
-            } else this.download.missing++;
-          }
-          inARow = 0;
-        } catch (error) {
-          this.download.failed++;
-          if (++inARow >= DOWNLOAD_FAILURE_LIMIT && this.download.error === null) {
-            this.download.error = `Stopped after ${DOWNLOAD_FAILURE_LIMIT} tiles in a row failed: ${messageOf(error)}`;
-            this.stopDownload?.abort();
-          }
-        }
-        this.download.done++;
+  async upload(stream: Readable): Promise<UploadedTiles> {
+    if (this.uploading) throw new HttpError(409, 'A map package is being unpacked; try again once it is done');
+    this.uploading = true;
+    let work: string | undefined;
+    try {
+      fs.mkdirSync(this.dir, { recursive: true });
+      work = fs.mkdtempSync(path.join(this.dir, WORK_PREFIX));
+      const archive = path.join(work, 'package.tar.gz');
+      await receive(stream, archive, MAX_UPLOAD_BYTES);
+      const unpacked = path.join(work, 'tiles');
+      let read: MapPackage;
+      try {
+        read = await readMapPackage(archive);
+        fs.mkdirSync(unpacked);
+        await extract(archive, unpacked);
+      } catch (error) {
+        throw new HttpError(400, `Not a valid map package: ${messageOf(error)}`);
       }
-    };
-    await Promise.all(Array.from({ length: DOWNLOAD_CONCURRENCY }, work));
+      const { tiles, meta } = read;
+      // Kept under one name, whatever the extension in the package.
+      for (const tile of tiles) fs.renameSync(path.join(unpacked, tile), path.join(unpacked, tile.replace(/\.[^./]+$/, '.tile')));
+      const saved: SavedTiles = { type: meta.type, maxZoom: meta.maxZoom };
+      fs.writeFileSync(path.join(unpacked, META), JSON.stringify(saved));
 
-    const { missing, failed, error } = this.download;
-    const known = this.saved(map);
-    if (type !== null || known) {
-      const complete = !signal.aborted && missing === 0 && failed === 0;
-      this.remember(map, { type: type ?? known!.type, maxZoom, complete });
+      // The new tiles take the old ones' place; the old are put back if that fails.
+      const folder = this.folder(meta.map);
+      const old = path.join(work, 'old');
+      if (fs.existsSync(folder)) fs.renameSync(folder, old);
+      try {
+        fs.renameSync(unpacked, folder);
+      } catch (error) {
+        if (fs.existsSync(old)) fs.renameSync(old, folder);
+        throw error;
+      }
+      return { map: meta.map, tiles: tiles.length, maxZoom: meta.maxZoom };
+    } finally {
+      if (work) fs.rmSync(work, { recursive: true, force: true });
+      this.uploading = false;
     }
-    this.download.state = error !== null ? 'failed' : signal.aborted ? 'cancelled' : 'done';
   }
 }
