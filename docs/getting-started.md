@@ -65,8 +65,6 @@ All settings are optional; without a `.env` file each takes its default. To chan
 | `TRUST_PROXY` | unset | See [Deploying](deploying.md#reverse-proxy). |
 | `COOKIE_SECURE` | unset | See [Deploying](deploying.md#reverse-proxy). |
 | `ALLOW_PRIVATE_HOOKS` | unset | `true` allows hooks to this machine and private networks, see [Hooks](hooks.md). |
-| `MAP_TILES_URL` | unset | Where the Map page fetches its picture tiles from, a URL template with `{z}`, `{x}` and `{y}`. The manager keeps what it fetches. See [Map](map.md). |
-| `MAP_TILES_MAX_ZOOM` | `6` | The deepest zoom level of those tiles, 0 to 12. |
 
 A second instance on the same machine needs its own env file with another `INSTANCE`,
 `SERVER_PORTS` range (for example `2402-2405`), `QUERY_PORT` (for example `27017`) and `UI_PORT`:

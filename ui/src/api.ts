@@ -46,7 +46,7 @@ import type {
   Status,
   SteamCheck,
   TellRequest,
-  TileDownload,
+  UploadedTiles,
   UpdateState,
   User,
   UserUpdate,
@@ -202,11 +202,9 @@ export const api = {
 
   mapInfo: () => request<MapInfo>('GET', '/map'),
   mapData: () => request<MapData>('GET', '/map/data'),
-  /** The address of a map's tiles, with `{z}`, `{x}` and `{y}` for the map view to fill in */
-  mapTileUrl: (map: string) => `/api/map/tiles/${encodeURIComponent(map)}/{z}/{x}/{y}`,
-  tileDownload: () => request<TileDownload>('GET', '/map/tiles/download'),
-  startTileDownload: () => request<TileDownload>('POST', '/map/tiles/download'),
-  cancelTileDownload: () => request('DELETE', '/map/tiles/download'),
+  /** The address of a map's tiles, with `{z}`, `{x}` and `{y}` for the map view to fill in; `version` makes the browser ask again after an upload */
+  mapTileUrl: (map: string, version: number) => `/api/map/tiles/${encodeURIComponent(map)}/{z}/{x}/{y}?v=${version}`,
+  uploadMapTiles: (file: File) => upload<UploadedTiles>('/map/tiles', file),
 
   economy: () => request<EconomyOverview>('GET', '/economy'),
   /** Into a mod's folder, or into misc for a mod id of null */

@@ -3,8 +3,8 @@
 The **Map** page shows the world of the current mission in metres, with the places the mission's own
 spawn files name. It needs the `config` permission, see [Users and roles](users-and-roles.md).
 
-The manager does not ship map pictures. With map tiles (below) the page draws them under the
-markers; without any it shows a grid only, which is enough to read positions.
+The manager does not ship map pictures. With the tiles of an uploaded map package (below) the page
+draws them under the markers; without any it shows a grid only, which is enough to read positions.
 
 ## What it shows
 
@@ -26,65 +26,41 @@ so.
 ## Map tiles
 
 The pictures are tiles the manager keeps in its data volume, in `maps/<map>/`, so they stay with the
-instance and the page works without the place they came from. Tiles get there from a tile source you
-provide, or by being copied in.
+instance. They get there from a **map package** you upload: a `.tar.gz` of the tiles of one map.
 
-### From a tile source
+On the Map page, **Upload map package** takes the package and replaces the tiles kept for the map it
+is of, which need not be the map of the current mission: upload the packages of the maps you use, and
+a map is drawn over its tiles when its mission is current. A package that is not valid changes
+nothing. The upload is recorded as an event. The browser asks the manager for tiles and never
+contacts another address, so the manager's content security policy stays as it is. Tiles are not part
+of backups: the package is the copy. A map takes about 30 to 60 MB at the usual zoom of 6, so a
+reverse proxy in front of the manager must let that much through (nginx: `client_max_body_size`).
 
-Set `MAP_TILES_URL` in `.env` to the address of your own map tiles and recreate the manager
-container. It is a template with placeholders the manager fills in:
+### The package
 
-| Placeholder | Filled in with |
-| --- | --- |
-| `{z}`, `{x}`, `{y}` | The tile's zoom level, column and row (required) |
-| `{map}` | The map's id: `chernarusplus`, `enoch`, `sakhal` or `nasdara` (optional) |
-
-For example `https://tiles.example.com/{map}/{z}/{x}/{y}.webp`. `MAP_TILES_MAX_ZOOM` (default `6`)
-is the deepest zoom level the tiles exist for; the page can zoom a little further by enlarging them.
-
-The manager then gets tiles in two ways:
-
-- **As the map is viewed.** A tile that is not kept yet is fetched from the tile source when the
-  page asks for it, and kept. The browser never contacts the tile source: it asks the manager, so
-  the manager's content security policy stays as it is and the tile source only sees the manager.
-- **All at once.** **Download all tiles** on the Map page fetches every tile of the mission's map
-  up to `MAP_TILES_MAX_ZOOM`, skipping those already kept. With the default zoom that is 5461
-  tiles; a progress bar shows how far it is, and it can be cancelled. It stops by itself when ten
-  tiles in a row fail, which means the source is down or the template is wrong. A tile the source
-  does not have is counted as missing, and the download can be run again to fill in the rest.
-  Starting and ending a download are recorded as events.
-
-Once a map's tiles are kept, the tile source is no longer needed for it: remove `MAP_TILES_URL`
-and the page keeps drawing them. The tiles of other maps are fetched only when you open that
-mission. Tiles are not part of backups: they are easy to get again. They take about 50 MB for each
-map at the default zoom, and the browser keeps them for a day.
-
-### By hand
-
-The folder is plain files, so tiles can also be copied into the data volume:
+A `.tar.gz` that starts with `meta.json` and then holds the tiles:
 
 ```
-maps/<map>/meta.json          {"type":"image/webp","maxZoom":6,"complete":true}
-maps/<map>/<z>/<x>/<y>.tile   the picture file of each tile, whatever its format
+meta.json            {"map":"enoch","type":"image/webp","maxZoom":6}
+<z>/<x>/<y>.webp     the picture of each tile
 ```
 
-`type` is the picture's content type, `maxZoom` the deepest level, and `complete` says whether to
-offer **Download all tiles** (`false` does, `true` does not).
+`map` is the id of the map (`chernarusplus`, `enoch`, `sakhal` or `nasdara`), `type` the picture type
+of every tile (`image/webp`, `image/png`, `image/jpeg` or `image/avif`) and `maxZoom` the deepest
+level, 0 to 8. A tile's file may have any extension of one to five letters or digits. The manager
+refuses a package whose first entry is not `meta.json`, that names another map or type, that has a
+tile outside the grid of levels 0 to `maxZoom`, twice, or larger than 2 MB, that holds no tile, that
+has links or paths that leave the folder, or that is larger than 512 MB. Tiles the package lacks stay
+missing on the map, which is right for the empty sea of an island map.
 
 ### The tile layout
 
 The tiles are the usual web map tiles, with the world as one square picture:
 
-- 256 × 256 pixel tiles in any picture format a browser shows, one folder level for each zoom
-  level: at level `z` the world is `2^z` tiles wide and high.
-- Column `x` counts from the west, row `y` from the **north** (the top of the picture).
+- 256 × 256 pixel tiles, one folder level for each zoom level: at level `z` the world is `2^z` tiles
+  wide and high.
+- Column `x` counts from the west, row `y` from the **north** (the top of the picture), for every
+  map alike.
 - A world position (`x`, `z`) in metres, from the south-west corner, lies at pixel
   (`x · 256 / size`, `256 − z · 256 / size`) of level 0, where `size` is the map's edge length;
   each level doubles that. The tiles cover the world exactly, with no border.
-
-The manager refuses a template that lacks `{z}`, `{x}` or `{y}`, is not an `http://` or `https://`
-address, or has a `MAP_TILES_MAX_ZOOM` outside 0 to 12, and does not start.
-
-A tile source that does not answer, or answers with something other than a picture, shows as
-missing tiles; the details are in the answer of `GET /api/map/tiles/…`, see the
-[Reference](reference.md).

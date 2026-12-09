@@ -1,10 +1,9 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import type { MapInfo, TileDownload } from '../../../src/shared/types';
-import { plural } from '../../../src/shared/format';
+import { lazy, Suspense, useState } from 'react';
+import type { MapInfo } from '../../../src/shared/types';
 import { api } from '../api';
 import { useAction, useLoad } from '../async';
-import { Banner, Button, Card, Empty, ErrorBoundary, Loaded, Loading, ProgressBar } from '../components';
-import { DownloadIcon, MapIcon } from '../icons';
+import { Banner, Card, Empty, ErrorBoundary, Loaded, Loading, UploadButton } from '../components';
+import { MapIcon } from '../icons';
 import './Map.css';
 
 // Leaflet loads only where the map is shown.
@@ -37,7 +36,7 @@ function MapCard({ info, onChanged }: { info: MapInfo; onChanged: () => void }) 
 
   return (
     <Card title={`Map: ${map.name}`} icon={MapIcon} actions={<span className="mono map-position">{position}</span>}>
-      <TileSource info={info} onChanged={onChanged} />
+      <MapPictures info={info} onChanged={onChanged} />
       <Loaded state={data}>
         {(loaded) => (
           <>
@@ -54,63 +53,24 @@ function MapCard({ info, onChanged }: { info: MapInfo; onChanged: () => void }) 
   );
 }
 
-/** What the tile download ended in, as a sentence. */
-function outcome({ state, done, missing, failed, error }: TileDownload): string | null {
-  if (state === 'done') return `${plural(done, 'tile')} downloaded${missing > 0 ? `, ${missing} missing at the source` : ''}${failed > 0 ? `, ${failed} failed` : ''}.`;
-  if (state === 'cancelled') return 'The download was cancelled.';
-  return state === 'failed' ? `The download stopped: ${error}` : null;
-}
-
-/** Where the map's pictures stand: what is kept, and the means to download the rest from the tile source. */
-function TileSource({ info, onChanged }: { info: MapInfo; onChanged: () => void }) {
-  const [running, setRunning] = useState(false);
-  const status = useLoad(api.tileDownload, { every: running ? 1500 : undefined });
+/** Where the map's pictures stand, and the means to upload a map package of this map. */
+function MapPictures({ info, onChanged }: { info: MapInfo; onChanged: () => void }) {
   const { run, pending } = useAction();
-  const state = status.data?.state;
-  const wasRunning = useRef(false);
-  const changed = useRef(onChanged);
-  changed.current = onChanged;
-
-  // While it runs the status is asked for often; once it ends, the info shows what is kept now.
-  useEffect(() => {
-    setRunning(state === 'running');
-    if (wasRunning.current && state !== 'running') changed.current();
-    wasRunning.current = state === 'running';
-  }, [state]);
-
-  const start = () => run(async () => status.setData(await api.startTileDownload()));
-  const cancel = () => void run(async () => api.cancelTileDownload());
-  const download = status.data;
-  const kept = info.saved === 'all' ? 'All tiles of this map are saved on the manager.' : info.saved === 'some' ? 'Some tiles of this map are saved on the manager.' : null;
-
-  if (download?.state === 'running') {
-    return (
-      <div className="map-tiles">
-        <ProgressBar progress={{ step: `${download.done} of ${download.total} tiles`, percent: (download.done / download.total) * 100 }} label="Downloading tiles" />
-        <span className="hint">{`Downloading tiles: ${download.done} of ${download.total}`}</span>
-        <Button variant="ghost" disabled={pending} onClick={cancel}>
-          Cancel
-        </Button>
-      </div>
-    );
-  }
-
-  if (!info.source && !info.tiles) {
-    return (
-      <Banner kind="warn">
-        There are no map pictures, so the map shows its grid only. Set <code>MAP_TILES_URL</code> to the address of your own map tiles, see the docs.
-      </Banner>
-    );
-  }
+  const upload = async (file: File) => {
+    if (await run(() => api.uploadMapTiles(file), 'Map package uploaded')) onChanged();
+  };
+  const hint = pending
+    ? 'Unpacking the map package…'
+    : info.tiles
+      ? 'The map is drawn over the tiles of an uploaded map package.'
+      : 'No map package of this map is uploaded, so the map shows its grid only.';
 
   return (
     <div className="map-tiles">
-      <span className="hint">{[kept, download && outcome(download)].filter(Boolean).join(' ') || 'Tiles are fetched from the tile source as the map is viewed.'}</span>
-      {info.source && info.saved !== 'all' && (
-        <Button variant="ghost" icon={DownloadIcon} disabled={pending} onClick={() => void start()}>
-          Download all tiles
-        </Button>
-      )}
+      <span className="hint">{hint}</span>
+      <UploadButton accept=".gz,.tgz,application/gzip" disabled={pending} onFiles={([file]) => void upload(file!)}>
+        Upload map package
+      </UploadButton>
     </div>
   );
 }

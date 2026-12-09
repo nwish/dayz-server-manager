@@ -33,7 +33,7 @@ const dot = (x: number, z: number, color: string, text: string) =>
   L.circleMarker(latLngOf(x, z), { radius: 4, weight: 1, color: '#000', fillColor: color, fillOpacity: 0.9 }).bindTooltip(text);
 
 /**
- * The world of one map in metres: its picture tiles where there is a tile source, a grid, and the
+ * The world of one map in metres: its picture tiles where a map package was uploaded, a grid, and the
  * places the mission's spawn files name. A layer is drawn only while its box is checked.
  */
 export default function MapView({ map, tiles, data, readout }: MapViewProps) {
@@ -44,6 +44,7 @@ export default function MapView({ map, tiles, data, readout }: MapViewProps) {
   const readoutRef = useRef(readout);
   readoutRef.current = readout;
   const tileZoom = tiles?.maxZoom;
+  const tileVersion = tiles?.version;
 
   useEffect(() => {
     const scale = TILE_SIZE / map.size;
@@ -62,8 +63,8 @@ export default function MapView({ map, tiles, data, readout }: MapViewProps) {
       maxBounds: bounds.pad(0.25),
       maxBoundsViscosity: 0.8,
     });
-    if (tileZoom !== undefined) {
-      L.tileLayer(api.mapTileUrl(map.id), { tileSize: TILE_SIZE, noWrap: true, bounds, maxNativeZoom: tileZoom, maxZoom: nativeZoom + EXTRA_ZOOM, keepBuffer: 4 }).addTo(view);
+    if (tileZoom !== undefined && tileVersion !== undefined) {
+      L.tileLayer(api.mapTileUrl(map.id, tileVersion), { tileSize: TILE_SIZE, noWrap: true, bounds, maxNativeZoom: tileZoom, maxZoom: nativeZoom + EXTRA_ZOOM, keepBuffer: 4 }).addTo(view);
     }
     view.fitBounds(bounds);
     view.on('mousemove', (event) => readoutRef.current(bounds.contains(event.latlng) ? coordinateText(event.latlng.lng, event.latlng.lat) : ''));
@@ -73,7 +74,7 @@ export default function MapView({ map, tiles, data, readout }: MapViewProps) {
       view.remove();
       setLeaflet(undefined);
     };
-  }, [map.id, map.size, tileZoom]);
+  }, [map.id, map.size, tileZoom, tileVersion]);
 
   // One effect for each layer, so that a box changes only its own layer.
   useEffect(() => {
