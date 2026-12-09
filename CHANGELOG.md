@@ -33,8 +33,8 @@ The first release. Everything before it was pre-release development (0.1.0).
 - Monitoring: status, live log, log file viewer, CPU, memory, player and disk charts; an event
   history and hooks to Discord or any webhook, with a kill feed and a live status message.
 - Map: a page with the world of the mission in metres, showing its spawn points, event positions and
-  contaminated zones on a grid, over picture tiles from a tile source you provide
-  (`MAP_TILES_URL`).
+  contaminated zones on a grid. Map tiles come from a tile source you provide (`MAP_TILES_URL`),
+  are fetched as the map is viewed or downloaded in one go, and are kept in the data volume.
 - Access: users with the roles moderator, admin and owner; every change is attributed in the
   history. The UI shows the manager's version.
 

@@ -3,8 +3,8 @@
 The **Map** page shows the world of the current mission in metres, with the places the mission's own
 spawn files name. It needs the `config` permission, see [Users and roles](users-and-roles.md).
 
-The manager does not ship map pictures. With a tile source (below) the page draws them under the
-markers; without one it shows a grid only, which is enough to read positions.
+The manager does not ship map pictures. With map tiles (below) the page draws them under the
+markers; without any it shows a grid only, which is enough to read positions.
 
 ## What it shows
 
@@ -23,7 +23,13 @@ The map is known by the end of the mission folder's name: `chernarusplus` (15360
 (Livonia, 12800 m), `sakhal` (15360 m) and `nasdara` (16384 m). For any other mission the page says
 so.
 
-## Tile source
+## Map tiles
+
+The pictures are tiles the manager keeps in its data volume, in `maps/<map>/`, so they stay with the
+instance and the page works without the place they came from. Tiles get there from a tile source you
+provide, or by being copied in.
+
+### From a tile source
 
 Set `MAP_TILES_URL` in `.env` to the address of your own map tiles and recreate the manager
 container. It is a template with placeholders the manager fills in:
@@ -36,10 +42,34 @@ container. It is a template with placeholders the manager fills in:
 For example `https://tiles.example.com/{map}/{z}/{x}/{y}.webp`. `MAP_TILES_MAX_ZOOM` (default `6`)
 is the deepest zoom level the tiles exist for; the page can zoom a little further by enlarging them.
 
-The browser never contacts the tile source: it asks the manager, which fetches each tile from the
-template's address and passes it on, so the manager's content security policy stays as it is and
-the tile source only sees the manager. A template pointing at your own network works as well.
-Tiles are cached by the browser for a day.
+The manager then gets tiles in two ways:
+
+- **As the map is viewed.** A tile that is not kept yet is fetched from the tile source when the
+  page asks for it, and kept. The browser never contacts the tile source: it asks the manager, so
+  the manager's content security policy stays as it is and the tile source only sees the manager.
+- **All at once.** **Download all tiles** on the Map page fetches every tile of the mission's map
+  up to `MAP_TILES_MAX_ZOOM`, skipping those already kept. With the default zoom that is 5461
+  tiles; a progress bar shows how far it is, and it can be cancelled. It stops by itself when ten
+  tiles in a row fail, which means the source is down or the template is wrong. A tile the source
+  does not have is counted as missing, and the download can be run again to fill in the rest.
+  Starting and ending a download are recorded as events.
+
+Once a map's tiles are kept, the tile source is no longer needed for it: remove `MAP_TILES_URL`
+and the page keeps drawing them. The tiles of other maps are fetched only when you open that
+mission. Tiles are not part of backups: they are easy to get again. They take about 50 MB for each
+map at the default zoom, and the browser keeps them for a day.
+
+### By hand
+
+The folder is plain files, so tiles can also be copied into the data volume:
+
+```
+maps/<map>/meta.json          {"type":"image/webp","maxZoom":6,"complete":true}
+maps/<map>/<z>/<x>/<y>.tile   the picture file of each tile, whatever its format
+```
+
+`type` is the picture's content type, `maxZoom` the deepest level, and `complete` says whether to
+offer **Download all tiles** (`false` does, `true` does not).
 
 ### The tile layout
 
