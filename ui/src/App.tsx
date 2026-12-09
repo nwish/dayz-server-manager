@@ -5,12 +5,13 @@ import { api, UNAUTHORIZED_EVENT } from './api';
 import { useAction } from './async';
 import { Banner, Button, ErrorBoundary, Field, NotAllowed } from './components';
 import { Dialog, useConfirmDiscard } from './dialog';
-import { BackupsIcon, BeansIcon, ConfigIcon, ConsoleIcon, ModsIcon, OverviewIcon, UsersIcon, type Icon } from './icons';
+import { BackupsIcon, BeansIcon, ConfigIcon, ConsoleIcon, MapIcon, ModsIcon, OverviewIcon, UsersIcon, type Icon } from './icons';
 import { Drawer, MenuButton } from './MainMenu';
 import { guardLeaving, hasUnsaved, useRoute } from './navigation';
 import { Backups } from './pages/Backups';
 import { Config } from './pages/Config';
 import { Console } from './pages/Console';
+import { MapPage } from './pages/Map';
 import { Mods } from './pages/Mods';
 import { Overview } from './pages/Overview';
 import { Players } from './pages/Players';
@@ -36,6 +37,7 @@ const PAGES: Page[] = [
   { id: 'overview', label: 'Overview', icon: OverviewIcon, component: Overview, permission: 'view' },
   { id: 'console', label: 'Console', icon: ConsoleIcon, component: Console, permission: 'view', full: true },
   { id: 'players', label: 'Players', icon: UsersIcon, component: Players, permission: 'players', full: true },
+  { id: 'map', label: 'Map', icon: MapIcon, component: MapPage, permission: 'config', full: true },
   { id: 'mods', label: 'Mods', icon: ModsIcon, component: Mods, permission: 'config' },
   { id: 'config', label: 'Config', icon: ConfigIcon, component: Config, permission: 'config', full: true },
   { id: 'backups', label: 'Backups', icon: BackupsIcon, component: Backups, permission: 'data' },

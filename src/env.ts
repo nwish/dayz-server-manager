@@ -55,6 +55,8 @@ interface Env {
   hooksFile: string;
   /** Crash reports, Markdown */
   crashesDir: string;
+  /** Map tiles kept for the map page, one folder for each map: unpacked from the map packages that were uploaded */
+  mapDir: string;
   uiDir: string;
   secrets: EnvSecrets;
 }
@@ -155,6 +157,7 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
     sessionKeyFile: path.join(secretsDir, 'session-key'),
     hooksFile: path.join(secretsDir, 'hooks.json'),
     crashesDir: path.join(dataDir, 'crashes'),
+    mapDir: path.join(dataDir, 'maps'),
     uiDir: path.join(import.meta.dirname, 'ui'),
     secrets: {
       // Kept in the volume, so a restarted manager can still talk to the running game.

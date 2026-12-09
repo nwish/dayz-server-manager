@@ -33,6 +33,9 @@ The first release. Everything before it was pre-release development (0.1.0).
   restores, wipes and imports are events (`backup-failed`, `operation-failed`) that hooks can send.
 - Monitoring: status, live log, log file viewer, CPU, memory, player and disk charts; an event
   history and hooks to Discord or any webhook, with a kill feed and a live status message.
+- Map: a page with the world of the mission in metres, showing its spawn points, event positions and
+  contaminated zones on a grid. Map tiles come from a map package (a `.tar.gz` of the tiles of one
+  map) that you upload on the page, and are kept in the data volume.
 - Access: users with the roles moderator, admin and owner; every change is attributed in the
   history. The UI shows the manager's version.
 - Loot editor: Config → Loot edits the loot types of `db/types.xml` and the registered types files

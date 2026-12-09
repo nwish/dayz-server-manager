@@ -29,6 +29,8 @@ import type {
   LogChunk,
   LogFile,
   LogSearch,
+  MapData,
+  MapInfo,
   ModSettings,
   ModSettingsSave,
   MetricRange,
@@ -48,6 +50,7 @@ import type {
   Status,
   SteamCheck,
   TellRequest,
+  UploadedTiles,
   UpdateState,
   User,
   UserUpdate,
@@ -206,6 +209,12 @@ export const api = {
   writeFile: (path: string, content: string, revision: string | null, force = false) =>
     request<FileSaved>('PUT', '/files/content', { path, content, revision, force }),
   deleteFile: (path: string) => request('DELETE', `/files${query(path)}`),
+
+  mapInfo: () => request<MapInfo>('GET', '/map'),
+  mapData: () => request<MapData>('GET', '/map/data'),
+  /** The address of a map's tiles, with `{z}`, `{x}` and `{y}` for the map view to fill in; `version` makes the browser ask again after an upload */
+  mapTileUrl: (map: string, version: number) => `/api/map/tiles/${encodeURIComponent(map)}/{z}/{x}/{y}?v=${version}`,
+  uploadMapTiles: (file: File) => upload<UploadedTiles>('/map/tiles', file),
 
   economy: () => request<EconomyOverview>('GET', '/economy'),
   /** Into a mod's folder, or into misc for a mod id of null */

@@ -1008,3 +1008,56 @@ export interface CotAdminInput {
   steam64: string;
   roles: string[];
 }
+
+// --- Map ---------------------------------------------------------------------
+
+/** The map of the current mission and what there is to draw it with. */
+export interface MapInfo {
+  /** The mission folder the answer is for */
+  mission: string;
+  /** Null for a mission of a map the manager does not know */
+  map: { id: string; name: string; size: number } | null;
+  /** Null while the map has no pictures, because no map package of it was uploaded: it is then a grid only. `version` changes with every upload, so that the browser asks for the new tiles. */
+  tiles: { maxZoom: number; version: number } | null;
+}
+
+/** What a map package that was uploaded held. */
+export interface UploadedTiles {
+  /** The id of the map the tiles are of */
+  map: string;
+  tiles: number;
+  maxZoom: number;
+}
+
+/** A place a fresh, returning or travelling player can start at, by the group it belongs to. World metres: x east, z north. */
+export interface MapSpawnPoint {
+  section: 'fresh' | 'hop' | 'travel';
+  group: string;
+  x: number;
+  z: number;
+}
+
+/** A position of an event of cfgeventspawns.xml, with its heading in degrees where it has one. */
+export interface MapEventPoint {
+  event: string;
+  x: number;
+  z: number;
+  a: number | null;
+}
+
+/** A contaminated zone of cfgeffectarea.json: a circle of `radius` metres. */
+export interface MapArea {
+  name: string;
+  x: number;
+  z: number;
+  radius: number;
+}
+
+/** What the mission's spawn files place on the map, and what could not be read of them. */
+export interface MapData {
+  spawnPoints: MapSpawnPoint[];
+  events: MapEventPoint[];
+  areas: MapArea[];
+  /** One line for each file that is missing or could not be read */
+  problems: string[];
+}

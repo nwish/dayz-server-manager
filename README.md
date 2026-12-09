@@ -107,6 +107,7 @@ can neither read the secrets nor replace a program the manager runs. See
 | [Mods and config](docs/mods-and-config.md) | Mods, game settings, config files, economy files, config check. |
 | [Mod modules](docs/mod-modules.md) | Features for particular mods: Expansion chat, COT admins, BaseBuildingPlus settings. |
 | [Players](docs/players.md) | Online and known players, chat, bans, whitelist, priority queue, in-game messages. |
+| [Map](docs/map.md) | The map of the world with spawn points, events and contaminated zones; where its tiles come from. |
 | [Backups and config packages](docs/backups-and-config-packages.md) | Backups, restores, wipes, moving a setup between instances. |
 | [Hooks](docs/hooks.md) | Discord and webhooks, live status message, kill feed. |
 | [Users and roles](docs/users-and-roles.md) | Roles, the first owner, sessions, audit. |

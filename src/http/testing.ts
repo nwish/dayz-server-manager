@@ -21,6 +21,7 @@ import { LogFiles } from '../logfiles.js';
 import { LogBus } from '../logs.js';
 import { Maintenance } from '../maintenance/maintenance.js';
 import { UpdateWatcher } from '../maintenance/updates.js';
+import { MapService } from '../map/map.js';
 import { Metrics } from '../metrics.js';
 import { AccessLists } from '../players/access.js';
 import { Announcer } from '../players/announcer.js';
@@ -299,6 +300,7 @@ function serve({ dir, serverDir, accounts, users, store, files, logs, eventLog, 
       bans: new Bans(serverDir, controller),
       access: new AccessLists(serverDir),
     },
+    map: new MapService(files, () => store.load().content.mission, path.join(dir, 'maps')),
     log: logs,
     logFiles: new LogFiles(serverDir, () => null),
     metrics: new Metrics({

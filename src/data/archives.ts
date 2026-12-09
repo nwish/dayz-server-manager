@@ -24,7 +24,7 @@ export const originFields = {
  * The entry path in normal form, or null when it could leave the target folder: absolute paths,
  * `..`, `.` or empty segments and backslashes. A leading `./` and a trailing `/` are dropped.
  */
-function cleanPath(raw: string): string | null {
+export function cleanPath(raw: string): string | null {
   const relative = raw.replace(/^\.\//, '').replace(/\/$/, '');
   if (!relative || relative.startsWith('/') || /[\\\0]/.test(relative)) return null;
   return relative.split('/').every((segment) => segment && segment !== '.' && segment !== '..') ? relative : null;

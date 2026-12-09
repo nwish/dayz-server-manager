@@ -17,6 +17,7 @@ import type { Hooks } from '../hooks/hooks.js';
 import type { LogFiles } from '../logfiles.js';
 import type { LogBus } from '../logs.js';
 import type { Maintenance } from '../maintenance/maintenance.js';
+import type { MapService } from '../map/map.js';
 import type { Metrics } from '../metrics.js';
 import type { AccessLists } from '../players/access.js';
 import type { Announcer } from '../players/announcer.js';
@@ -38,6 +39,7 @@ export interface Services {
   store: ConfigStore;
   files: ConfigFiles;
   economy: Economy;
+  map: MapService;
   packages: Packages;
   controller: ServerController;
   maintenance: Maintenance;

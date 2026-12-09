@@ -14,6 +14,7 @@ import { economyRoutes } from './economy.js';
 import { lootRoutes } from './loot.js';
 import { fileRoutes } from './files.js';
 import { hookRoutes } from './hooks.js';
+import { mapRoutes } from './map.js';
 import { monitoringRoutes } from './monitoring.js';
 import { playerRoutes } from './players.js';
 import type { Routes, Services } from './routes.js';
@@ -44,6 +45,7 @@ const ROUTES: Routes[] = [
   fileRoutes,
   economyRoutes,
   lootRoutes,
+  mapRoutes,
   dataRoutes,
   ...MODULE_ROUTES,
 ];
