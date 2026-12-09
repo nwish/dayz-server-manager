@@ -43,13 +43,14 @@ export default function MapView({ map, tiles, data, readout }: MapViewProps) {
   const [eventName, setEventName] = useState('');
   const readoutRef = useRef(readout);
   readoutRef.current = readout;
+  const tileZoom = tiles?.maxZoom;
 
   useEffect(() => {
     const scale = TILE_SIZE / map.size;
     // The world's north-west corner is the top left of the first tile: y grows downwards on the screen, z upwards.
     const crs = L.extend({}, L.CRS.Simple, { transformation: new L.Transformation(scale, 0, -scale, TILE_SIZE) });
     const bounds = L.latLngBounds([0, 0], [map.size, map.size]);
-    const nativeZoom = tiles?.maxZoom ?? 4;
+    const nativeZoom = tileZoom ?? 4;
     const view = L.map(container.current!, {
       crs,
       minZoom: 0,
@@ -61,8 +62,8 @@ export default function MapView({ map, tiles, data, readout }: MapViewProps) {
       maxBounds: bounds.pad(0.25),
       maxBoundsViscosity: 0.8,
     });
-    if (tiles) {
-      L.tileLayer(api.mapTileUrl(map.id), { tileSize: TILE_SIZE, noWrap: true, bounds, maxNativeZoom: tiles.maxZoom, maxZoom: nativeZoom + EXTRA_ZOOM, keepBuffer: 4 }).addTo(view);
+    if (tileZoom !== undefined) {
+      L.tileLayer(api.mapTileUrl(map.id), { tileSize: TILE_SIZE, noWrap: true, bounds, maxNativeZoom: tileZoom, maxZoom: nativeZoom + EXTRA_ZOOM, keepBuffer: 4 }).addTo(view);
     }
     view.fitBounds(bounds);
     view.on('mousemove', (event) => readoutRef.current(bounds.contains(event.latlng) ? coordinateText(event.latlng.lng, event.latlng.lat) : ''));
@@ -72,7 +73,7 @@ export default function MapView({ map, tiles, data, readout }: MapViewProps) {
       view.remove();
       setLeaflet(undefined);
     };
-  }, [map.id, map.size, tiles]);
+  }, [map.id, map.size, tileZoom]);
 
   // One effect for each layer, so that a box changes only its own layer.
   useEffect(() => {
