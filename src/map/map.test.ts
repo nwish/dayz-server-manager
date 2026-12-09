@@ -1,4 +1,10 @@
+import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import type { ConfigFiles } from '../config/files.js';
+import type { Fetch } from '../fetch.js';
+import type { TileDownload } from '../shared/types.js';
+import { testFolder } from '../testing.js';
+import { MapService } from './map.js';
 import { mapOfMission } from './maps.js';
 import { parseEffectAreas, parseEventSpawns, parseSpawnPoints } from './spawns.js';
 import { parseMapTiles, tileUrl } from './tiles.js';
@@ -90,5 +96,102 @@ describe('spawn files', () => {
     expect(() => parseSpawnPoints('<playerspawnpoints><fresh></playerspawnpoints>')).toThrow('cfgplayerspawnpoints.xml is not valid XML');
     expect(() => parseEventSpawns('<eventposdef>')).toThrow('cfgeventspawns.xml is not valid XML');
     expect(() => parseEffectAreas('{"Areas": [')).toThrow('cfgeffectarea.json is not valid JSON');
+  });
+});
+
+describe('map tiles', () => {
+  const { at, exists } = testFolder();
+  const SOURCE = { url: 'https://tiles.test/{map}/{z}/{x}/{y}.webp', maxZoom: 2 };
+  /** Tiles of levels 0 to 2: 1 + 4 + 16 */
+  const TOTAL = 21;
+
+  const picture = (body = 'tile') => new Response(body, { headers: { 'content-type': 'image/webp' } });
+  const service = (fetchFn: Fetch, source: typeof SOURCE | null = SOURCE) =>
+    new MapService({} as ConfigFiles, () => 'dayzOffline.enoch', source, at('maps'), fetchFn);
+  /** Starts a download and waits for how it ends. */
+  const downloaded = (map: MapService) => new Promise<TileDownload>((resolve) => map.startDownload(resolve));
+
+  it('keeps a tile it fetched and serves it again without the tile source, also when none is set any more', async () => {
+    const requests: string[] = [];
+    const first = service(async (url) => {
+      requests.push(url);
+      return picture();
+    });
+    expect(first.info()).toMatchObject({ tiles: { maxZoom: 2 }, source: true, saved: 'none' });
+    expect((await first.tile('enoch', 1, 1, 0))?.body.toString()).toBe('tile');
+    expect((await first.tile('enoch', 1, 1, 0))?.type).toBe('image/webp');
+    expect(requests).toEqual(['https://tiles.test/enoch/1/1/0.webp']);
+    expect(first.info().saved).toBe('some');
+
+    // Another manager with no tile source, as after the setting was removed: what was kept is still there.
+    const without = service(async () => picture('never'), null);
+    expect(without.info()).toMatchObject({ tiles: { maxZoom: 2 }, source: false, saved: 'some' });
+    expect((await without.tile('enoch', 1, 1, 0))?.body.toString()).toBe('tile');
+    expect(await without.tile('enoch', 1, 0, 0)).toBeNull();
+  });
+
+  it('has no tiles at all without a source and nothing kept', async () => {
+    const map = service(async () => picture(), null);
+    expect(map.info()).toMatchObject({ tiles: null, source: false, saved: 'none' });
+    await expect(map.tile('enoch', 0, 0, 0)).rejects.toMatchObject({ status: 404 });
+    expect(() => map.startDownload(() => {})).toThrow('No tile source is set');
+  });
+
+  it('downloads every tile once, and a second download only fetches what is missing', async () => {
+    const requests: string[] = [];
+    const map = service(async (url) => {
+      requests.push(url);
+      // The source has no tile in the corner of the deepest level.
+      return url.endsWith('/2/3/3.webp') ? new Response(null, { status: 404 }) : picture();
+    });
+    const status = await downloaded(map);
+    expect(status).toEqual({ state: 'done', map: 'enoch', done: TOTAL, total: TOTAL, missing: 1, failed: 0, error: null });
+    expect(requests).toHaveLength(TOTAL);
+    expect(exists('maps/enoch/2/0/0.tile')).toBe(true);
+    expect(exists('maps/enoch/2/3/3.tile')).toBe(false);
+    // Not complete while the source lacks a tile.
+    expect(map.info().saved).toBe('some');
+
+    requests.length = 0;
+    await downloaded(map);
+    expect(requests).toEqual(['https://tiles.test/enoch/2/3/3.webp']);
+  });
+
+  it('says all is kept once a download found every tile', async () => {
+    const map = service(async () => picture());
+    expect(await downloaded(map)).toMatchObject({ state: 'done', missing: 0, failed: 0 });
+    expect(map.info().saved).toBe('all');
+    expect(JSON.parse(fs.readFileSync(at('maps/enoch/meta.json'), 'utf8'))).toEqual({ type: 'image/webp', maxZoom: 2, complete: true });
+  });
+
+  it('stops by itself when tile after tile fails', async () => {
+    let asked = 0;
+    const map = service(async () => {
+      asked++;
+      throw new Error('connection refused');
+    });
+    const status = await downloaded(map);
+    expect(status.state).toBe('failed');
+    expect(status.error).toContain('Stopped after 10 tiles in a row failed: The tile source did not answer: connection refused');
+    // The tiles already asked for when it stopped finish, no more are begun.
+    expect(asked).toBeLessThan(TOTAL);
+    expect(map.info().saved).toBe('none');
+  });
+
+  it('refuses a second download while one runs, and can be cancelled', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const map = service(async () => {
+      await gate;
+      return picture();
+    });
+    expect(() => map.cancelDownload()).toThrow('No download is running');
+    const ended = downloaded(map);
+    expect(map.status().state).toBe('running');
+    expect(() => map.startDownload(() => {})).toThrow('already running');
+    map.cancelDownload();
+    release();
+    expect(await ended).toMatchObject({ state: 'cancelled', error: null });
+    expect(map.info().saved).toBe('some');
   });
 });

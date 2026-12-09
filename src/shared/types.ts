@@ -910,14 +910,34 @@ export interface CotAdminInput {
 
 // --- Map ---------------------------------------------------------------------
 
-/** The map of the current mission and where its picture tiles come from. */
+/** The map of the current mission and what there is to draw it with. */
 export interface MapInfo {
   /** The mission folder the answer is for */
   mission: string;
   /** Null for a mission of a map the manager does not know */
   map: { id: string; name: string; size: number } | null;
-  /** Null without a tile source: the map is then a grid only */
+  /** Null while the map has no pictures, neither kept nor from a tile source: it is then a grid only */
   tiles: { maxZoom: number } | null;
+  /** Whether a tile source is set, so that tiles can be downloaded and fetched as they are asked for */
+  source: boolean;
+  /** What of the map's tiles are kept on the manager: none, some (fetched as they were asked for, or a download that did not finish) or all */
+  saved: 'none' | 'some' | 'all';
+}
+
+/** The download of a map's tiles: what is running or ran last. */
+export interface TileDownload {
+  state: 'idle' | 'running' | 'done' | 'failed' | 'cancelled';
+  /** The map being downloaded, null while there was no download */
+  map: string | null;
+  /** Tiles dealt with, of `total` */
+  done: number;
+  total: number;
+  /** Tiles the tile source does not have */
+  missing: number;
+  /** Tiles that could not be fetched */
+  failed: number;
+  /** Why it stopped by itself, null otherwise */
+  error: string | null;
 }
 
 /** A place a fresh, returning or travelling player can start at, by the group it belongs to. World metres: x east, z north. */

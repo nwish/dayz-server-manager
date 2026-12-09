@@ -254,6 +254,7 @@ function serve({ dir, serverDir, accounts, users, store, files, logs, eventLog, 
     tileRequests.push(url);
     return new Response(tileSource.body, { status: tileSource.status, headers: { 'content-type': tileSource.type } });
   };
+  const mapTiles = { url: 'https://tiles.test/{map}/{z}/{x}/{y}.webp', maxZoom: 3 };
   fs.mkdirSync(path.join(dir, 'ui/assets'), { recursive: true });
   fs.writeFileSync(path.join(dir, 'ui/index.html'), '<div id="root"></div>');
   fs.writeFileSync(path.join(dir, 'ui/assets/app.js'), 'run()');
@@ -301,7 +302,7 @@ function serve({ dir, serverDir, accounts, users, store, files, logs, eventLog, 
       bans: new Bans(serverDir, controller),
       access: new AccessLists(serverDir),
     },
-    map: new MapService(files, () => store.load().content.mission, { url: 'https://tiles.test/{map}/{z}/{x}/{y}.webp', maxZoom: 6 }, tileFetch),
+    map: new MapService(files, () => store.load().content.mission, mapTiles, path.join(dir, 'maps'), tileFetch),
     log: logs,
     logFiles: new LogFiles(serverDir, () => null),
     metrics: new Metrics({
