@@ -5,7 +5,7 @@ import { READ_FLAGS } from '../logfiles.js';
 import { battlEyeGuid } from '../players/ids.js';
 import { BRIDGE_LIVE, BRIDGE_PROFILE, PROFILES } from '../server/layout.js';
 import { STEAM64 } from '../shared/players.js';
-import type { LivePlayer, LiveState } from '../shared/types.js';
+import { LIVE_EFFECTS, type LiveDetails, type LivePlayer, type LiveState } from '../shared/types.js';
 
 /** The live file counts as stale when it has not been written for this long, or lies this far in the future. */
 export const STALE_MS = 10_000;
@@ -19,6 +19,26 @@ const reading = z.number().min(0).max(1e5);
 
 /** One player of `live.json`. */
 const livePlayer = z.object({ id: z.string().regex(STEAM64), x: coordinate, z: coordinate, speed: z.number().min(0).max(1000), health: reading, blood: reading, shock: reading });
+
+const percent = z.number().min(0).max(100);
+const flag = z.union([z.literal(0), z.literal(1)]).transform((value) => value === 1);
+
+/** The needs and condition of a player: judged apart from the row, so a mod that reports none still gives positions. */
+const liveDetails = z.object({
+  water: percent,
+  energy: percent,
+  stamina: percent,
+  toxicity: percent,
+  heat: z.number().min(-100).max(100),
+  bleeding: z.number().int().min(0).max(100),
+  brokenLegs: flag,
+  unconscious: flag,
+  hands: z
+    .string()
+    .regex(/^\w{1,100}$/)
+    .optional(),
+  effects: z.array(z.enum(LIVE_EFFECTS)).max(LIVE_EFFECTS.length),
+});
 
 /** `live.json` as the mod writes it; its rows are judged one by one. */
 const liveFile = z.object({ version: z.literal(1), players: z.array(z.unknown()).max(2000) });
@@ -110,11 +130,14 @@ export class LiveData {
   private load(text: string, writtenAt: number): void {
     try {
       const { players } = liveFile.parse(JSON.parse(text));
-      const rows = players.flatMap((row) => {
+      const rows = players.flatMap((row): [string, LivePlayer][] => {
         const player = livePlayer.safeParse(row);
-        return player.success ? [player.data] : [];
+        if (!player.success) return [];
+        const { id, ...rest } = player.data;
+        const details: LiveDetails | undefined = liveDetails.safeParse(row).data;
+        return [[battlEyeGuid(id), { steam64: id, ...rest, ...(details && { details }) }]];
       });
-      this.snapshot = { players: new Map(rows.map(({ id, ...rest }) => [battlEyeGuid(id), { steam64: id, ...rest }])), writtenAt };
+      this.snapshot = { players: new Map(rows), writtenAt };
     } catch {
       // Half written, or not the mod's file: the last whole one stands.
     }

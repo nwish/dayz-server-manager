@@ -106,4 +106,18 @@ describe('LiveData', () => {
     const old = live.read(true, later);
     expect(old.state).toBe('stale');
   });
+
+  it('reads the needs and condition when the mod reports them, and keeps the position when what it reports of them is wrong', () => {
+    const clock = START_MS + 60_000;
+    const live = new LiveData(at(), () => clock);
+    const details = { water: 80.5, energy: 40, stamina: 100, toxicity: 0, heat: -35.5, bleeding: 2, brokenLegs: 1, unconscious: 0, hands: 'Mich2001Spruce', effects: ['cholera', 'infection'] };
+    write({ version: 1, players: [{ ...PLAYER, ...details }, { ...PLAYER, id: '76561190000000002' }, { ...PLAYER, id: '76561190000000003', ...details, water: 900, effects: ['sparkles'] }] }, clock);
+    const players = live.read(true, START).players;
+    expect(players.get(battlEyeGuid(STEAM))?.details).toEqual({ ...details, brokenLegs: true, unconscious: false });
+    // An older mod reports none; wrong values are left out, the player is still there.
+    expect(players.get(battlEyeGuid('76561190000000002'))).toMatchObject({ x: 7500.5 });
+    expect(players.get(battlEyeGuid('76561190000000002'))).not.toHaveProperty('details');
+    expect(players.get(battlEyeGuid('76561190000000003'))).not.toHaveProperty('details');
+    expect(players.size).toBe(3);
+  });
 });
