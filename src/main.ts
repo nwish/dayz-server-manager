@@ -24,6 +24,7 @@ import { AccessLists } from './players/access.js';
 import { AdminLog } from './players/adminlog.js';
 import { Announcer } from './players/announcer.js';
 import { Bans } from './players/bans.js';
+import { LiveData } from './live/live.js';
 import { KnownPlayers } from './players/known.js';
 import { ScheduledMessages } from './players/messages.js';
 import { PlayerTracker } from './players/tracker.js';
@@ -112,6 +113,9 @@ const controller = new ServerController({
   record: events.record,
   tracker,
   checkContent: () => checkContent(files, content()),
+  live: new LiveData(env.serverDir),
+  // Built next to dist/ and src/ (`npm run build`).
+  bridgeDir: path.resolve(import.meta.dirname, '../mod/bundle'),
 });
 const metrics = new Metrics({
   file: env.metricsFile,

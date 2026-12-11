@@ -26,6 +26,7 @@ import { Metrics } from '../metrics.js';
 import { AccessLists } from '../players/access.js';
 import { Announcer } from '../players/announcer.js';
 import { Bans } from '../players/bans.js';
+import { LiveData } from '../live/live.js';
 import { KnownPlayers } from '../players/known.js';
 import { PlayerTracker } from '../players/tracker.js';
 import { ServerController } from '../server/controller.js';
@@ -188,6 +189,8 @@ function runnerGame({ dir, serverDir, store, accounts, logs, eventLog, backups, 
     record: eventLog.record,
     tracker: new PlayerTracker(),
     checkContent: () => [],
+    live: new LiveData(serverDir),
+    bridgeDir: path.join(dir, 'no-bridge'),
   });
   /** How far the coordinator's clock is ahead */
   let ahead = 0;

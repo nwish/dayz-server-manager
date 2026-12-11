@@ -24,6 +24,8 @@ WORKDIR /app
 COPY --from=build /app/package.json ./
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
+# The bridge mod the manager can install into the server, built with the manager (`npm run build`).
+COPY --from=build /app/mod/bundle ./mod/bundle
 # The manager's version: compose.yaml sets it, CI checks that it matches package.json. Declared
 # after the layers above, so a new version does not rebuild them.
 ARG VERSION=unknown

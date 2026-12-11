@@ -49,6 +49,11 @@ export interface InstanceConfig {
     /** Automatic backups to keep; manual and uploaded ones stay until deleted */
     keep: number;
   };
+  /** The bridge mod that reports live player data from inside the game */
+  liveData: {
+    /** The next start installs the mod and the manager reads what it writes */
+    enabled: boolean;
+  };
 }
 
 /** A Workshop mod of the content. */
@@ -285,6 +290,28 @@ export const SERVER_ACTIONS = ['start', 'stop', 'restart'] as const;
 export type ServerAction = (typeof SERVER_ACTIONS)[number];
 export type LogSource = 'manager' | 'steam' | 'server';
 
+/** What the bridge mod reports of a player online, as of the last look at its file. */
+export interface LivePlayer {
+  /** Steam64 ID */
+  steam64: string;
+  /** World metres, east */
+  x: number;
+  /** World metres, north */
+  z: number;
+  /** km/h */
+  speed: number;
+  health: number;
+  blood: number;
+  shock: number;
+}
+
+/**
+ * Where the live data from the bridge mod stands: `off` while it is not enabled, `waiting` until
+ * the mod has written its file in this run, `receiving` while the file is current, `stale` when
+ * it has not been written for a while.
+ */
+export type LiveState = 'off' | 'waiting' | 'receiving' | 'stale';
+
 /** A player online, with the BattlEye GUID. */
 export interface Player {
   /** BattlEye's slot number; reused once the player leaves */
@@ -295,6 +322,8 @@ export interface Player {
   lobby: boolean;
   /** When the manager saw the player join, or first saw the player online */
   since: string;
+  /** From the bridge mod; absent without it or until the mod has reported the player */
+  live?: LivePlayer;
 }
 
 export interface LogEntry {
@@ -491,6 +520,7 @@ export interface Status {
   /** Something was changed while the server was up that only the next start applies */
   restartNeeded: boolean;
   players: Player[];
+  live: LiveState;
   restart: RestartPlan | null;
   updates: UpdateState;
 }
