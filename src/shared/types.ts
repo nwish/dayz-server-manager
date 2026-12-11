@@ -374,6 +374,28 @@ export interface LiveDetails {
 /** The body zones the mod reports, in the order of `LiveDetails.zones`. */
 export const LIVE_BODY_ZONES = ['Head', 'Neck', 'Torso', 'Left arm', 'Left hand', 'Right arm', 'Right hand', 'Left leg', 'Left foot', 'Right leg', 'Right foot'] as const;
 
+/** The server and the world it simulates, from the bridge mod. */
+export interface LiveWorld {
+  /** The game's frame rate: the server's tick rate, averaged over its last frames */
+  fps: number;
+  /** The game's date and time */
+  year: number;
+  month: number;
+  day: number;
+  hour: number;
+  minute: number;
+  night: boolean;
+  /** Weather as percent: 0 clear to 100 fully overcast, no rain, no fog, no snow */
+  overcast?: number;
+  fog?: number;
+  rain?: number;
+  snow?: number;
+  /** Metres per second */
+  windSpeed?: number;
+  /** The bearing the wind blows toward: 0 north, 90 east */
+  windHeading?: number;
+}
+
 /**
  * Where the live data from the bridge mod stands: `off` while it is not enabled, `waiting` until
  * the mod has written its file in this run, `receiving` while the file is current, `stale` when
@@ -592,6 +614,8 @@ export interface Status {
   live: LiveState;
   /** The game runs an older (or another) build of the live data mod than this manager brings: it is updated by the next start */
   liveOutdated: boolean;
+  /** The server and the world it simulates, while the mod reports them; null otherwise */
+  liveWorld: LiveWorld | null;
   restart: RestartPlan | null;
   updates: UpdateState;
 }

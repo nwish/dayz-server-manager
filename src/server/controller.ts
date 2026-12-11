@@ -266,6 +266,7 @@ export class ServerController implements Downtime {
       }),
       live: live.state,
       liveOutdated: live.state === 'receiving' && this.bundledMod() !== null && live.build !== this.bundledMod(),
+      liveWorld: live.state === 'receiving' ? live.world : null,
       operation: this.operation?.text ?? null,
       progress: this.operation?.progress ?? null,
       busy: this.isBusy,

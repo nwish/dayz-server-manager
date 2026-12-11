@@ -161,4 +161,26 @@ describe('LiveData', () => {
     write({ version: 1, players: [PLAYER] }, clock, 100);
     expect(live.read(true, START)).toMatchObject({ state: 'receiving', build: null });
   });
+
+  it('reads the world block, and loses only it when it is wrong', () => {
+    const clock = START_MS + 60_000;
+    const live = new LiveData(at(), () => clock);
+    const world = { fps: 38, year: 2026, month: 12, day: 11, hour: 14, minute: 5, night: 0, overcast: 62.5, fog: 0, rain: 10, snow: 0, windSpeed: 3.2, windHeading: 270.5 };
+    write({ version: 1, world, players: [PLAYER] }, clock);
+    const read = live.read(true, START);
+    expect(read.world).toEqual({ ...world, night: false });
+    expect(read.players.size).toBe(1);
+
+    // A frame rate that is not a number, or a month that is not one: no world, still the players.
+    for (const bad of [{ ...world, fps: 'fast' }, { ...world, month: 13 }, { ...world, rain: 101 }]) {
+      write({ version: 1, world: bad, players: [PLAYER] }, clock, 100);
+      const again = live.read(true, START);
+      expect(again.world).toBeNull();
+      expect(again.players.size).toBe(1);
+    }
+
+    // A mod from before the world block gives none.
+    write({ version: 1, players: [] }, clock, 50);
+    expect(live.read(true, START).world).toBeNull();
+  });
 });
