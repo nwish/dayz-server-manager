@@ -51,6 +51,33 @@ describe('server actions', () => {
     expect((await status()).liveOutdated).toBe(true);
   });
 
+  it('hands the world block of the live data to everyone who sees the Overview, and to nobody while the mod does not report one', async () => {
+    const { call, cookie, store, at, put, start, signedIn, status } = await liveSetUp();
+    const { instance, revisions } = store.loadExact();
+    store.saveInstance({ ...instance, liveData: { enabled: true } }, revisions.instance);
+    await start();
+    const mia = await signedIn('mia', 'moderator');
+    expect((await status()).liveWorld).toBeNull();
+
+    const world = { fps: 38, year: 2026, month: 12, day: 11, hour: 14, minute: 5, night: 0, overcast: 62.5, windSpeed: 3.2, windHeading: 270 };
+    let written = Date.now();
+    const report = (withWorld: boolean) => {
+      put('profiles/DZMBridge/live.json', JSON.stringify({ version: 1, ...(withWorld && { world }), players: [] }));
+      written += 1000;
+      fs.utimesSync(at('profiles/DZMBridge/live.json'), new Date(written), new Date(written));
+    };
+
+    report(true);
+    expect((await status()).liveWorld).toEqual({ ...world, night: false });
+    // The weather and the frame rate are no secret of the players' places.
+    const asModerator = (await call('GET', '/api/status', undefined, mia)).body as Status;
+    expect(asModerator.liveWorld).toMatchObject({ fps: 38 });
+    expect(asModerator.live).toBe('off');
+
+    report(false);
+    expect((await status()).liveWorld).toBeNull();
+  });
+
   it('starts, restarts and stops the game for whoever asks, each as one operation that shows in the status', async () => {
     const { call, cookie, runner, events, run, status, idle, holdUpdates, signedIn, backupList } = await liveSetUp();
     expect((await call('POST', '/api/server/explode', undefined, cookie)).status).toBe(400);
