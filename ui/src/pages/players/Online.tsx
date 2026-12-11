@@ -9,6 +9,7 @@ import { formatWhen } from '../../format';
 import { OnlineIcon } from '../../icons';
 import { useRefreshStatus, useStatusOf } from '../../status';
 import { BanDialog } from './BanDialog';
+import { placeLabel } from './place';
 import { Stats } from './Stats';
 
 export function Online() {
@@ -57,6 +58,7 @@ export function Online() {
                   {live && (
                     <>
                       <th className="num">Position</th>
+                      <th>Location</th>
                       <th className="num">Speed</th>
                       <th className="num">Health</th>
                       <th className="num">Blood</th>
@@ -109,19 +111,21 @@ function LiveCells({ live, stale }: { live: LivePlayer | undefined; stale: boole
   if (!live || stale) {
     return (
       <>
-        {[0, 1, 2, 3, 4].map((cell) => (
-          <td key={cell} className="num">
+        {[0, 1, 2, 3, 4, 5].map((cell) => (
+          <td key={cell} className={cell === 1 ? undefined : 'num'}>
             -
           </td>
         ))}
       </>
     );
   }
+  const place = placeLabel(live.details);
   return (
     <>
       <td className="num">
         {Math.round(live.x)} / {Math.round(live.z)}
       </td>
+      <td title={place ? `${place.distance} away` : undefined}>{place?.label ?? '-'}</td>
       <td className="num">{live.speed < 1 ? '-' : `${Math.round(live.speed)} km/h`}</td>
       <td className="num">{Math.round(live.health)}%</td>
       <td className="num">{Math.round(live.blood / 50)}%</td>
