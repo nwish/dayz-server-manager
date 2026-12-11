@@ -367,6 +367,9 @@ export interface LiveDetails {
   wet?: boolean;
   /** The air temperature the game works with, degrees Celsius */
   airTemp?: number;
+  /** The nearest named place of the map, by the name of its class, and how far away it is in metres */
+  place?: string;
+  placeDistance?: number;
   /** Health of the body zones as percent of each one's maximum, in the order of `LIVE_BODY_ZONES`; null for a zone the character does not have */
   zones?: (number | null)[];
 }
