@@ -10,6 +10,13 @@ BattlEye's messages about joins and leaves. A player counts as online once Battl
 GUID, verified or not. Kick, ban and a message to one player first check that the slot still holds
 that player, since slots are reused.
 
+### Live data
+
+With **Live data** on (Config → Live data), the table also shows each player's position (world
+metres, east / north), speed, health and blood, as the bridge mod inside the game reports them
+about every second. Until the mod reports, or when it stops, the cells show a dash and a note says
+why. See [Live data](server.md#live-data).
+
 ## Chat
 
 What players wrote in game, read from the admin log of each run (`profiles/*.ADM`); one of the two
@@ -35,7 +42,10 @@ exceptions to the rule that the manager does not analyse game logs, see
 
 Every player seen joining or leaving, by BattlEye GUID, with the current name and up to 10 earlier
 ones, and when they were last seen; the newest 5000 players are kept in `players.json`. A known player can be banned
-while offline.
+while offline. Each player also has the number of sessions and the time connected, counted from
+join to leave (time in the lobby included). A session that is still going counts up to now, and
+one that goes on while the manager restarts carries over. The columns sort the list, the greatest
+first, over all known players, not only those shown.
 
 ## Bans
 
