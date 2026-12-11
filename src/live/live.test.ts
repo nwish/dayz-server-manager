@@ -61,4 +61,28 @@ describe('LiveData', () => {
     write({ version: 1, players: [] }, clock, 50);
     expect(live.read(true, START).players.size).toBe(0);
   });
+
+  it('shows nothing of an earlier run, and stops calling old players current when the file keeps failing', () => {
+    let clock = START_MS + 60_000;
+    const live = new LiveData(at(), () => clock);
+    write({ version: 1, players: [PLAYER] }, clock);
+    expect(live.read(true, START).players.size).toBe(1);
+
+    // Stopped, started again: the first file of the new run is torn.
+    expect(live.read(true, null).state).toBe('waiting');
+    const later = new Date(clock + 120_000).toISOString();
+    clock += 130_000;
+    write('{"version":1,"players":[{"id"', clock);
+    const torn = live.read(true, later);
+    expect(torn.state).toBe('waiting');
+    expect(torn.players.size).toBe(0);
+
+    // A whole file, then only rejected ones for longer than the stale limit.
+    write({ version: 1, players: [PLAYER] }, clock, 200);
+    expect(live.read(true, later).state).toBe('receiving');
+    clock += STALE_MS + 1000;
+    write({ version: 2, players: [] }, clock);
+    const old = live.read(true, later);
+    expect(old.state).toBe('stale');
+  });
 });

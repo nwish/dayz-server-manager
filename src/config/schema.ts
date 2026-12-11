@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { INSTANCE_BOUNDS } from '../shared/limits.js';
 import { MAX_MESSAGE } from '../shared/messages.js';
+import { BRIDGE_MOD_NAME } from '../shared/mods.js';
 import { settingsProblem, type CfgValue } from '../shared/settings.js';
 import type { ContentConfig, InstanceConfig, ModRef } from '../shared/types.js';
 
@@ -66,6 +67,8 @@ export const contentSchema = z.strictObject({
   const problem = settingsProblem(settings);
   if (problem) context.addIssue({ code: 'custom', path: ['settings'], message: problem });
   const all = [...mods, ...serverMods];
+  // The folder of the manager's own live data mod: a Workshop mod there would be overwritten by it.
+  if (all.some((mod) => mod.name === BRIDGE_MOD_NAME)) context.addIssue({ code: 'custom', path: ['mods'], message: `The folder name ${BRIDGE_MOD_NAME} is reserved for the live data mod` });
   for (const key of ['id', 'name'] as const) {
     const twice = all.find((mod, index) => all.findIndex((other) => other[key] === mod[key]) !== index);
     // Two mods in one `@name` folder would overwrite each other on the server.

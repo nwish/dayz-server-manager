@@ -12,6 +12,9 @@ interface ListedMod {
   requires?: string[];
 }
 
+/** The folder name the manager's own live data mod takes on the server (`@dzmbridge`); no Workshop mod may use it. */
+export const BRIDGE_MOD_NAME = 'dzmbridge';
+
 /** The folder of a mission that holds what the manager files per mod, each mod in a folder of its name. */
 export const MODS_FOLDER = 'mods';
 

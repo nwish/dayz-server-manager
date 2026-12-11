@@ -17,9 +17,9 @@ describe('DZMBridge mod bundle', () => {
 
       expect(firstPbo).toEqual(secondPbo);
       expect(firstPbo.length).toBeGreaterThan(21);
-      const digestInput = firstPbo.subarray(0, -20);
+      const digestInput = firstPbo.subarray(0, -21);
       expect(firstPbo.subarray(-20)).toEqual(createHash('sha1').update(digestInput).digest());
-      expect(digestInput.at(-1)).toBe(0);
+      expect(firstPbo.at(-21)).toBe(0);
 
       const pbo = readPbo(first.pboPath);
       expect(pbo.properties.prefix).toBe('DZMBridge');
