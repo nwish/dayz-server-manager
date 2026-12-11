@@ -5,7 +5,7 @@ import { READ_FLAGS } from '../logfiles.js';
 import { battlEyeGuid } from '../players/ids.js';
 import { BRIDGE_LIVE, BRIDGE_PROFILE, PROFILES } from '../server/layout.js';
 import { STEAM64 } from '../shared/players.js';
-import { LIVE_BODY_ZONES, LIVE_EFFECTS, type LiveDetails, type LivePlayer, type LiveState, type LiveWorld } from '../shared/types.js';
+import { LIVE_BODY_ZONES, LIVE_EFFECTS, type LiveDetails, type LivePlayer, type LiveRaw, type LiveState, type LiveWorld } from '../shared/types.js';
 
 /** The live file counts as stale when it has not been written for this long, or lies this far in the future. */
 export const STALE_MS = 10_000;
@@ -149,21 +149,36 @@ export class LiveData {
     return { state: Math.abs(age) > STALE_MS ? 'stale' : 'receiving', players: this.snapshot.players, build: this.snapshot.build, world: this.snapshot.world };
   }
 
-  private look(startedAt: number): void {
+  /** Runs `use` on the file, opened without following a link; not at all when it is not there, not a file or beyond the size limit. */
+  private withFile<T>(use: (handle: number, stat: fs.Stats) => T): T | undefined {
     const folder = bridgeFolder(this.serverDir);
-    if (!folder) return;
+    if (!folder) return undefined;
     const handle = fs.openSync(path.join(folder, BRIDGE_LIVE), OPEN_FLAGS);
     try {
       const stat = fs.fstatSync(handle);
-      if (!stat.isFile() || stat.size > MAX_BYTES || stat.mtimeMs < startedAt) return;
+      if (!stat.isFile() || stat.size > MAX_BYTES) return undefined;
+      return use(handle, stat);
+    } finally {
+      fs.closeSync(handle);
+    }
+  }
+
+  private look(startedAt: number): void {
+    this.withFile((handle, stat) => {
+      if (stat.mtimeMs < startedAt) return;
       const version = `${stat.mtimeMs}:${stat.size}`;
       if (version === this.seen) return;
       this.seen = version;
-      const buffer = Buffer.alloc(stat.size);
-      const read = fs.readSync(handle, buffer, 0, buffer.length, 0);
-      this.load(buffer.toString('utf8', 0, read), stat.mtimeMs);
-    } finally {
-      fs.closeSync(handle);
+      this.load(readText(handle, stat.size), stat.mtimeMs);
+    });
+  }
+
+  /** The file as it lies there, for looking at it; null when it is not there or not one this reader would read. */
+  raw(): LiveRaw | null {
+    try {
+      return this.withFile((handle, stat) => ({ text: readText(handle, stat.size), modifiedAt: new Date(stat.mtimeMs).toISOString() })) ?? null;
+    } catch {
+      return null;
     }
   }
 
@@ -182,4 +197,9 @@ export class LiveData {
       // Half written, or not the mod's file: the last whole one stands.
     }
   }
+}
+
+function readText(handle: number, size: number): string {
+  const buffer = Buffer.alloc(size);
+  return buffer.toString('utf8', 0, fs.readSync(handle, buffer, 0, size, 0));
 }
