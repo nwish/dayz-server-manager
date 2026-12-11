@@ -303,6 +303,45 @@ export interface LivePlayer {
   health: number;
   blood: number;
   shock: number;
+  /** Needs and condition; absent when the mod in the game is an older one that does not report them */
+  details?: LiveDetails;
+}
+
+/** The illnesses and conditions the bridge mod reports, by the short names it writes. */
+export const LIVE_EFFECTS = [
+  'cholera',
+  'influenza',
+  'cold',
+  'salmonella',
+  'pneumonia',
+  'poisoning',
+  'hemolytic',
+  'brain',
+  'fever',
+  'burning',
+  'hungry',
+  'thirsty',
+  'brokenArms',
+  'infection',
+] as const;
+export type LiveEffect = (typeof LIVE_EFFECTS)[number];
+
+/** The needs and condition of a player online, from the bridge mod. */
+export interface LiveDetails {
+  /** Percent of the range, 0 to 100 */
+  water: number;
+  energy: number;
+  stamina: number;
+  toxicity: number;
+  /** Heat comfort, -100 (freezing) to 100 (hot) */
+  heat: number;
+  /** Open wounds */
+  bleeding: number;
+  brokenLegs: boolean;
+  unconscious: boolean;
+  /** Class name of the item in the hands */
+  hands?: string;
+  effects: LiveEffect[];
 }
 
 /**
