@@ -185,4 +185,18 @@ describe('LiveData', () => {
     write({ version: 1, players: [] }, clock, 50);
     expect(live.read(true, START).world).toBeNull();
   });
+
+  it('takes the name of a place as the map spells it, punctuation included, and drops the details of one that could break the file', () => {
+    const clock = START_MS + 60_000;
+    const live = new LiveData(at(), () => clock);
+    const base = { water: 80, energy: 40, stamina: 100, toxicity: 0, heat: 0, bleeding: 0, brokenLegs: 0, unconscious: 0, effects: [] };
+    const named = (id: string, place: string) => ({ ...PLAYER, id, ...base, place, placeDistance: 120 });
+    write({ version: 1, players: [named('76561190000000001', 'Sabzabad'), named('76561190000000002', "Fort (north) & St. Mary's, 2"), named('76561190000000003', 'a"b'), named('76561190000000004', 'Zelenogorsk\\')] }, clock);
+    const players = live.read(true, START).players;
+    expect(players.get(battlEyeGuid('76561190000000001'))?.details?.place).toBe('Sabzabad');
+    expect(players.get(battlEyeGuid('76561190000000002'))?.details?.place).toBe("Fort (north) & St. Mary's, 2");
+    expect(players.get(battlEyeGuid('76561190000000003'))).not.toHaveProperty('details');
+    expect(players.get(battlEyeGuid('76561190000000004'))).not.toHaveProperty('details');
+    expect(players.size).toBe(4);
+  });
 });
