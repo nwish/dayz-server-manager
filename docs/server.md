@@ -61,7 +61,10 @@ Every second the mod writes each player's position, speed, health, blood, needs 
 Online. While it is on, Mods shows it under Server only as a read-only "Built in" row after the
 other server mods; the folder name `dzmbridge` is reserved for it. The mod needs no signing key and no
 change for players. The card shows where it stands: saved, waiting for the mod, receiving, or
-stopped reporting. Only Admins and Owners receive the values; the manager sends Moderators none and
+stopped reporting. The mod names its build, a short hash of its sources that the manager's build
+writes into the mod and next to it. After the manager is updated, the game keeps running the old
+mod until it starts again; while the mod reports another build than the manager brings, the card,
+Players → Online and the Mods row say so and ask for a restart. Only Admins and Owners receive the values; the manager sends Moderators none and
 hides the feature from them. The manager opens the file without following links and ignores rows
 that are not players. The file is runtime data: it is left out of config packages, the file editor
 and backups.
