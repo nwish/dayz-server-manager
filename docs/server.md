@@ -40,12 +40,28 @@ Every start, whether from Start, a planned restart or crash recovery, runs these
    Linux server cannot resolve mixed-case mod files); a mod whose folder already holds its
    download is left as it is. Copy each mod's `.bikey` files to `keys/`, remove `@` folders of mods
    no longer in the list, and remove keys that only those mods or a mod's version before brought.
+   With [live data](#live-data) on, the manager's own bridge mod is mirrored the same way as
+   `@dzmbridge` and loaded as a server mod; with it off, the folder is removed like any mod no
+   longer in the list.
 4. Run the [config check](mods-and-config.md#config-check) and log its result. It never stops the
    start.
 5. Write `serverDZ.cfg` and `beserver_x64.cfg` (lowercase, as Linux needs), then launch the game
    through the runner.
 
 So every change to settings, mods or config files takes effect with the next start.
+
+## Live data
+
+Config → Live data installs a small server mod that comes with the manager (not from the
+Workshop, so it always matches this version of the manager). It is off by default: it runs inside
+the game process, so it is your choice, and like any mod it needs a restart to take effect.
+
+Every second the mod writes each player's position, speed, health and blood to
+`profiles/DZMBridge/live.json`; the manager reads that file and shows the values on Players →
+Online. The folder name `dzmbridge` is reserved for it. The mod needs no signing key and no
+change for players. The card shows where it stands: saved, waiting for the mod, receiving, or
+stopped reporting. The file is runtime data: it is left out of config packages, the file editor
+and backups.
 
 ## Stopping
 
