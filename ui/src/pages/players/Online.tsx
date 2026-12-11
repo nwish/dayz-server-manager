@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { MAX_MESSAGE } from '../../../../src/shared/messages';
-import type { Player } from '../../../../src/shared/types';
+import type { LivePlayer, Player } from '../../../../src/shared/types';
 import { api } from '../../api';
 import { useAction } from '../../async';
 import { Button, Card, Empty, Loading } from '../../components';
@@ -11,7 +11,7 @@ import { useRefreshStatus, useStatusOf } from '../../status';
 import { BanDialog } from './BanDialog';
 
 export function Online() {
-  const server = useStatusOf(({ status }) => status && { players: status.players, rcon: status.rconConnected, stopped: status.state === 'stopped' });
+  const server = useStatusOf(({ status }) => status && { players: status.players, rcon: status.rconConnected, stopped: status.state === 'stopped', live: status.live });
   const { run, pending } = useAction();
   const prompt = usePrompt();
   const refresh = useRefreshStatus();
@@ -29,6 +29,7 @@ export function Online() {
   };
 
   const players = server?.players ?? [];
+  const live = server?.live !== undefined && server.live !== 'off';
   return (
     <Card title="Online" icon={OnlineIcon} actions={players.length > 0 && <span className="hint">{players.length} online</span>}>
       {!server ? (
@@ -40,6 +41,8 @@ export function Online() {
       ) : (
         <>
           <Broadcast />
+          {server.live === 'waiting' && <p className="hint">Live data: waiting for the mod to report. It starts with the server.</p>}
+          {server.live === 'stale' && <p className="hint">Live data: the mod has stopped reporting.</p>}
           <div className="table-scroll">
             <table>
               <thead>
@@ -47,6 +50,14 @@ export function Online() {
                   <th>Name</th>
                   <th className="num">Ping</th>
                   <th>Online since</th>
+                  {live && (
+                    <>
+                      <th className="num">Position</th>
+                      <th className="num">Speed</th>
+                      <th className="num">Health</th>
+                      <th className="num">Blood</th>
+                    </>
+                  )}
                   <th />
                 </tr>
               </thead>
@@ -58,6 +69,7 @@ export function Online() {
                     </td>
                     <td className="num">{player.ping} ms</td>
                     <td>{formatWhen(player.since)}</td>
+                    {live && <LiveCells live={player.live} stale={server.live === 'stale'} />}
                     <td className="actions">
                       <Button variant="ghost" disabled={pending} onClick={() => void message(player)}>
                         Message
@@ -78,6 +90,31 @@ export function Online() {
       )}
       {banning && <BanDialog player={banning} onClose={() => setBanning(undefined)} onBanned={() => void refresh()} />}
     </Card>
+  );
+}
+
+/** What the bridge mod reports of a player; dashes while it has not or has stopped. */
+function LiveCells({ live, stale }: { live: LivePlayer | undefined; stale: boolean }) {
+  if (!live || stale) {
+    return (
+      <>
+        {[0, 1, 2, 3].map((cell) => (
+          <td key={cell} className="num">
+            -
+          </td>
+        ))}
+      </>
+    );
+  }
+  return (
+    <>
+      <td className="num">
+        {Math.round(live.x)} / {Math.round(live.z)}
+      </td>
+      <td className="num">{live.speed < 1 ? '-' : `${Math.round(live.speed)} km/h`}</td>
+      <td className="num">{Math.round(live.health)}%</td>
+      <td className="num">{Math.round(live.blood / 50)}%</td>
+    </>
   );
 }
 

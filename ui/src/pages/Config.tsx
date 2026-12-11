@@ -1,4 +1,4 @@
-import { BackupsIcon, ChestIcon, DownloadIcon, FileTreeIcon, GamepadIcon, HookIcon, KeyIcon, LootTableIcon, MessageIcon, RestartIcon, TransferIcon } from '../icons';
+import { BackupsIcon, ChestIcon, DownloadIcon, FileTreeIcon, GamepadIcon, HookIcon, KeyIcon, LootTableIcon, MessageIcon, OnlineIcon, RestartIcon, TransferIcon } from '../icons';
 import { Sections, type SectionGroup } from '../sections';
 import { Access } from './config/Access';
 import { BackupsAndLogs } from './config/BackupsAndLogs';
@@ -8,6 +8,7 @@ import { ExportImport } from './config/ExportImport';
 import { Files } from './config/Files';
 import { GameSettings } from './config/GameSettings';
 import { Hooks } from './config/Hooks';
+import { LiveData } from './config/LiveData';
 import { Messages } from './config/Messages';
 import { MODULE_SECTIONS } from './config/mods/modules';
 import { Restarts } from './config/Restarts';
@@ -27,6 +28,7 @@ const GROUPS: SectionGroup[] = [
       { id: 'messages', label: 'Messages', icon: MessageIcon, component: Messages },
       { id: 'updates', label: 'Updates', icon: DownloadIcon, component: Updates },
       { id: 'backups', label: 'Backups & logs', icon: BackupsIcon, component: BackupsAndLogs },
+      { id: 'live-data', label: 'Live data', icon: OnlineIcon, component: LiveData },
       { id: 'hooks', label: 'Hooks', icon: HookIcon, component: Hooks },
       { id: 'access', label: 'Access & permissions', icon: KeyIcon, component: Access, permission: ['users', 'accounts'] },
     ],
