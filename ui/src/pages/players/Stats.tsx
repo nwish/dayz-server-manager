@@ -3,6 +3,7 @@ import { LIVE_BODY_ZONES, type LiveDetails, type LiveEffect, type LivePlayer, ty
 import { Badge, Button, type Tone } from '../../components';
 import { Dialog } from '../../dialog';
 import { useStatusOf } from '../../status';
+import { placeLabel } from './place';
 
 /** The conditions in words, as the mod names them. */
 const EFFECTS: Record<LiveEffect, { label: string; tone: Tone }> = {
@@ -77,6 +78,7 @@ const need = (percent: number): Tone => (percent < 15 ? 'error' : percent < 35 ?
 
 function Body({ player, live }: { player: Player; live: LivePlayer }) {
   const { details } = live;
+  const place = placeLabel(details);
   return (
     <div className="stat-columns">
       <section className="stat-group">
@@ -159,6 +161,11 @@ function Body({ player, live }: { player: Player; live: LivePlayer }) {
           {Math.round(live.x)} / {Math.round(live.z)}
           {details?.altitude !== undefined && `, altitude ${Math.round(details.altitude)} m`}
         </Row>
+        {place && (
+          <Row label="Location">
+            {place.label} <span className="hint">{place.distance} away</span>
+          </Row>
+        )}
         {details?.heading !== undefined && (
           <Row label="Facing">
             {compass(details.heading)} ({Math.round(details.heading)}°)
