@@ -56,7 +56,7 @@ Config → Live data installs a small server mod that comes with the manager (no
 Workshop, so it always matches this version of the manager). It is off by default: it runs inside
 the game process, so it is your choice, and like any mod it needs a restart to take effect.
 
-Every second the mod writes each player's position, speed, health and blood to
+Every second the mod writes each player's position, speed, health, blood, needs and condition to
 `profiles/DZMBridge/live.json`; the manager reads that file and shows the values on Players →
 Online. While it is on, Mods shows it under Server only as a read-only "Built in" row after the
 other server mods; the folder name `dzmbridge` is reserved for it. The mod needs no signing key and no

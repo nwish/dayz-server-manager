@@ -15,7 +15,11 @@ that player, since slots are reused.
 With **Live data** on (Config → Live data), the table also shows each player's position (world
 metres, east / north), speed, health and blood, as the bridge mod inside the game reports them
 about every second. Until the mod reports, or when it stops, the cells show a dash and a note says
-why. Only Admins and Owners see it: it shows where everybody is, and a Moderator may be a player
+why. **Details** on a row opens a window with the rest of what the mod reports, kept current while
+it is open: water, energy and stamina as bars, body heat, open wounds, broken legs, unconsciousness,
+toxicity, the item in the hands and illnesses (cholera, influenza, common cold, salmonella,
+pneumonia, poisoning, fever, an infected wound and a few more). A mod in the game older than the
+manager reports none of these, and the window says so. Only Admins and Owners see it: it shows where everybody is, and a Moderator may be a player
 too. See [Live data](server.md#live-data).
 
 ## Chat
