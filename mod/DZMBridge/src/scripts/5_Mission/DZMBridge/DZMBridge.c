@@ -78,7 +78,7 @@ modded class MissionServer
     protected void DZMBridgeWriteLiveData()
     {
         m_DZMBridgeSequence++;
-        string output = "{\"version\":1,\"build\":\"" + DZM_BRIDGE_BUILD + "\",\"seq\":" + m_DZMBridgeSequence + ",\"players\":[";
+        string output = "{\"version\":1,\"build\":\"" + DZM_BRIDGE_BUILD + "\",\"seq\":" + m_DZMBridgeSequence + ",\"world\":" + DZMBridgeWorld() + ",\"players\":[";
         bool first = true;
 
         m_DZMBridgePlayers.Clear();
@@ -130,6 +130,37 @@ modded class MissionServer
             FPrint(file, output);
             CloseFile(file);
         }
+    }
+
+    // The server and the world it simulates: frame rate, the game's date and time, and the weather. Weather is percent, wind is metres per second and the bearing it blows toward.
+    protected string DZMBridgeWorld()
+    {
+        int year;
+        int month;
+        int day;
+        int hour;
+        int minute;
+        GetGame().GetWorld().GetDate(year, month, day, hour, minute);
+
+        string text = "{\"fps\":" + GetFPS() + ",\"year\":" + year + ",\"month\":" + month + ",\"day\":" + day + ",\"hour\":" + hour + ",\"minute\":" + minute;
+        text += ",\"night\":" + DZMBridgeFlag(GetGame().GetWorld().IsNight());
+
+        Weather weather = GetGame().GetWeather();
+        if (weather)
+        {
+            text += ",\"overcast\":" + DZMBridgeFormat(weather.GetOvercast().GetActual() * 100.0);
+            text += ",\"fog\":" + DZMBridgeFormat(weather.GetFog().GetActual() * 100.0);
+            text += ",\"rain\":" + DZMBridgeFormat(weather.GetRain().GetActual() * 100.0);
+            text += ",\"snow\":" + DZMBridgeFormat(weather.GetSnowfall().GetActual() * 100.0);
+            text += ",\"windSpeed\":" + DZMBridgeFormat(weather.GetWindSpeed());
+
+            vector wind = weather.GetWind();
+            float heading = Math.Atan2(wind[0], wind[2]) * Math.RAD2DEG;
+            if (heading < 0)
+                heading += 360.0;
+            text += ",\"windHeading\":" + DZMBridgeFormat(heading);
+        }
+        return text + "}";
     }
 
     // The needs and condition of a player, as further fields of the player's entry, each cut to what a window of details shows.
