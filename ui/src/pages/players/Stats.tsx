@@ -78,7 +78,7 @@ const need = (percent: number): Tone => (percent < 15 ? 'error' : percent < 35 ?
 function Body({ player, live }: { player: Player; live: LivePlayer }) {
   const { details } = live;
   return (
-    <div className="stack">
+    <div className="stat-columns">
       <section className="stat-group">
         <h3>Vitals</h3>
         <Meter label="Health" percent={live.health} tone={need(live.health)} />
