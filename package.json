@@ -9,10 +9,11 @@
   },
   "scripts": {
     "dev": "vite ui",
-    "build": "tsc -p tsconfig.build.json && vite build ui",
+    "build": "tsc -p tsconfig.build.json && vite build ui && npm run build:mod",
     "start": "node dist/main.js",
     "typecheck": "tsc --noEmit && tsc -p ui --noEmit && tsc -p runner",
-    "test": "vitest run"
+    "test": "vitest run",
+    "build:mod": "node tools/live-mod/build.mjs"
   },
   "dependencies": {
     "@fastify/static": "^11.0.0",
