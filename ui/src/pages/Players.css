@@ -100,3 +100,28 @@
 .stat-value {
   min-width: 0;
 }
+
+/* The groups of the stats window: one column as a stack, as on a phone; three side by side on a wide screen, so the window is
+   not so tall. Columns flow top to bottom and keep each group whole, so groups of different heights balance themselves. */
+.stat-columns {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+@media (min-width: 901px) {
+  .dialog:has(.stat-columns) {
+    width: min(1000px, calc(100vw - 2 * var(--space-4)));
+  }
+
+  .stat-columns {
+    display: block;
+    column-count: 3;
+    column-gap: var(--space-6);
+  }
+
+  .stat-columns > * {
+    break-inside: avoid;
+    margin-bottom: var(--space-4);
+  }
+}
