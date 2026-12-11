@@ -61,7 +61,10 @@ Every second the mod writes each player's position, speed, health, blood, needs 
 Online. While it is on, Mods shows it under Server only as a read-only "Built in" row after the
 other server mods; the folder name `dzmbridge` is reserved for it. The mod needs no signing key and no
 change for players. The card shows where it stands: saved, waiting for the mod, receiving, or
-stopped reporting. The mod names its build, a short hash of its sources that the manager's build
+stopped reporting. While it reports, the Overview also has a **Game world** card with the server's
+frame rate (flagged when it falls below 20), the game's date and time, the weather and the wind.
+Those are no secret of the players' places, so everyone who sees the Overview sees the card; it is
+absent while live data is off or the mod has not reported. The mod names its build, a short hash of its sources that the manager's build
 writes into the mod and next to it. After the manager is updated, the game keeps running the old
 mod until it starts again; while the mod reports another build than the manager brings, the card,
 Players → Online and the Mods row say so and ask for a restart. Only Admins and Owners receive the values; the manager sends Moderators none and
