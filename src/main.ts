@@ -94,8 +94,9 @@ const economy = new Economy(files, content, (id) => steam.modDir(id), (next) => 
 const map = new MapService(files, () => content().mission, env.mapDir);
 const tracker = new PlayerTracker();
 const known = new KnownPlayers(env.playersFile, logManager);
-tracker.on('joined', (player) => known.seen(player));
-tracker.on('left', (player) => known.seen(player));
+tracker.on('joined', (player) => known.joined(player));
+tracker.on('left', (player) => known.left(player));
+tracker.onAdopted((players) => known.adopt(players));
 const runner = new RunnerClient({ url: env.runnerUrl, token: env.secrets.runnerToken });
 const controller = new ServerController({
   serverDir: env.serverDir,
@@ -218,7 +219,8 @@ async function shutdown(signal: string): Promise<void> {
   for (const stop of stoppers) stop();
   // The game keeps running in the server container; the next manager takes it over.
   controller.detach();
-  known.flush();
+  // Sessions going stay open in the file: the game runs on and the next manager takes them over.
+  known.flush(true);
   await app.close();
   process.exit(0);
 }
