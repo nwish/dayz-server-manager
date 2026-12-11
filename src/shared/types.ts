@@ -346,7 +346,7 @@ export interface LiveDetails {
   // What follows is absent from a mod of an earlier version.
   /** Condition of the item in the hands, percent */
   handsHealth?: number;
-  /** Rounds in the magazine and the chamber of a weapon in the hands */
+  /** Rounds in the chambers and magazines of a weapon in the hands; fired casings do not count */
   ammo?: number;
   chambered?: boolean;
   /** Class names of what is mounted on a weapon in the hands */
