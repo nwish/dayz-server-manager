@@ -87,7 +87,7 @@ function Body({ player, live }: { player: Player; live: LivePlayer }) {
               {details.effects.length === 0 ? (
                 'None'
               ) : (
-                <span className="row">
+                <span className="row wrap">
                   {details.effects.map((effect) => (
                     <Badge key={effect} tone={EFFECTS[effect].tone}>
                       {EFFECTS[effect].label}

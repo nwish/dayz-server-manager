@@ -130,7 +130,8 @@ modded class MissionServer
         if (sources)
             bleeding = sources.GetBleedingSourcesCount();
         details += ",\"bleeding\":" + bleeding;
-        details += ",\"brokenLegs\":" + DZMBridgeFlag(player.GetBrokenLegs() == eBrokenLegs.BROKEN_LEGS);
+        // Splinted legs are still broken until they have healed.
+        details += ",\"brokenLegs\":" + DZMBridgeFlag(player.GetBrokenLegs() != eBrokenLegs.NO_BROKEN_LEGS);
         details += ",\"unconscious\":" + DZMBridgeFlag(player.IsUnconscious());
 
         EntityAI hands = player.GetEntityInHands();
@@ -174,8 +175,13 @@ modded class MissionServer
         DZMBridgeEffect(modifiers, eModifiers.MDF_BRAIN, "brain", list);
         DZMBridgeEffect(modifiers, eModifiers.MDF_FEVER, "fever", list);
         DZMBridgeEffect(modifiers, eModifiers.MDF_BURNING, "burning", list);
-        DZMBridgeEffect(modifiers, eModifiers.MDF_HUNGER, "hungry", list);
-        DZMBridgeEffect(modifiers, eModifiers.MDF_THIRST, "thirsty", list);
+        // Hunger and thirst are not modifiers that come and go: those run all the time. The needs say it.
+        PlayerStat<float> energy = player.GetStatEnergy();
+        if (energy && energy.Get() <= PlayerConstants.LOW_ENERGY_THRESHOLD)
+            DZMBridgeAddEffect("hungry", list);
+        PlayerStat<float> water = player.GetStatWater();
+        if (water && water.Get() <= PlayerConstants.LOW_WATER_THRESHOLD)
+            DZMBridgeAddEffect("thirsty", list);
         DZMBridgeEffect(modifiers, eModifiers.MDF_BROKEN_ARMS, "brokenArms", list);
         DZMBridgeEffect(modifiers, eModifiers.MDF_WOUND_INFECTION, "infection", list);
         DZMBridgeEffect(modifiers, eModifiers.MDF_WOUND_INFECTION1, "infection", list);
@@ -185,8 +191,15 @@ modded class MissionServer
 
     protected void DZMBridgeEffect(ModifiersManager modifiers, eModifiers modifier, string name, out string list)
     {
-        if (!modifiers.IsModifierActive(modifier))
+        // Not every modifier of the list is in use: IsModifierActive on one that is not registered would read a null.
+        ModifierBase active = modifiers.GetModifier(modifier);
+        if (!active || !active.IsActive())
             return;
+        DZMBridgeAddEffect(name, list);
+    }
+
+    protected void DZMBridgeAddEffect(string name, out string list)
+    {
         // The three stages of a wound infection are one entry.
         if (list.Contains("\"" + name + "\""))
             return;
