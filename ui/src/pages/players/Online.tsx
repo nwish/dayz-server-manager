@@ -9,6 +9,7 @@ import { formatWhen } from '../../format';
 import { OnlineIcon } from '../../icons';
 import { useRefreshStatus, useStatusOf } from '../../status';
 import { BanDialog } from './BanDialog';
+import { Stats } from './Stats';
 
 export function Online() {
   const server = useStatusOf(({ status }) => status && { players: status.players, rcon: status.rconConnected, stopped: status.state === 'stopped', live: status.live });
@@ -16,6 +17,8 @@ export function Online() {
   const prompt = usePrompt();
   const refresh = useRefreshStatus();
   const [banning, setBanning] = useState<Player>();
+  /** The player whose stats window is open, by GUID: the window follows the live status */
+  const [statsOf, setStatsOf] = useState<string>();
 
   // The GUID goes along: the server acts only if the slot still holds this player.
   const message = async ({ slot, guid, name }: Player) => {
@@ -71,6 +74,11 @@ export function Online() {
                     <td>{formatWhen(player.since)}</td>
                     {live && <LiveCells live={player.live} stale={server.live === 'stale'} />}
                     <td className="actions">
+                      {player.live && server.live !== 'stale' && (
+                        <Button variant="ghost" onClick={() => setStatsOf(player.guid)}>
+                          Details
+                        </Button>
+                      )}
                       <Button variant="ghost" disabled={pending} onClick={() => void message(player)}>
                         Message
                       </Button>
@@ -89,6 +97,7 @@ export function Online() {
         </>
       )}
       {banning && <BanDialog player={banning} onClose={() => setBanning(undefined)} onBanned={() => void refresh()} />}
+      {statsOf && <Stats guid={statsOf} onClose={() => setStatsOf(undefined)} />}
     </Card>
   );
 }
