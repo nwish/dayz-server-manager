@@ -26,6 +26,7 @@ import type {
   KickRequest,
   KnownPlayer,
   KnownSort,
+  LiveRaw,
   LoginRequest,
   LogChunk,
   LogFile,
@@ -170,6 +171,7 @@ export const api = {
   chat: (name: string) => request<ChatLog>('GET', `/players/chat/${encodeURIComponent(name)}`),
   chatUrl: (name: string) => `/api/players/chat/${encodeURIComponent(name)}/download`,
   knownPlayers: (search: string, sort: KnownSort) => request<KnownPlayer[]>('GET', `/players/known?q=${encodeURIComponent(search)}&sort=${sort}`),
+  liveRaw: () => request<LiveRaw>('GET', '/live/raw'),
   bans: () => request<Ban[]>('GET', '/players/bans'),
   ban: (ban: BanRequest) => request('POST', '/players/bans', ban),
   /** Refused with 409 when entry `index` no longer bans `id` */
