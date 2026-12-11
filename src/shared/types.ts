@@ -367,12 +367,12 @@ export interface LiveDetails {
   wet?: boolean;
   /** The air temperature the game works with, degrees Celsius */
   airTemp?: number;
-  /** Health of the body zones as percent of each one's maximum, in the order of `LIVE_BODY_ZONES` */
-  zones?: number[];
+  /** Health of the body zones as percent of each one's maximum, in the order of `LIVE_BODY_ZONES`; null for a zone the character does not have */
+  zones?: (number | null)[];
 }
 
 /** The body zones the mod reports, in the order of `LiveDetails.zones`. */
-export const LIVE_BODY_ZONES = ['Head', 'Neck', 'Torso', 'Left arm', 'Left hand', 'Right arm', 'Right hand', 'Left leg', 'Left foot', 'Right leg', 'Right foot'] as const;
+export const LIVE_BODY_ZONES = ['Head', 'Torso', 'Left arm', 'Left hand', 'Right arm', 'Right hand', 'Left leg', 'Left foot', 'Right leg', 'Right foot'] as const;
 
 /** The live file as the mod last wrote it, for looking at it. */
 export interface LiveRaw {

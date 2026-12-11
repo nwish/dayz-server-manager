@@ -132,10 +132,10 @@ function Body({ player, live }: { player: Player; live: LivePlayer }) {
           {details.zones && (
             <section className="stat-group">
               <h3>Body</h3>
-              {details.zones.every((zone) => zone >= 99.5) ? (
+              {details.zones.every((zone) => zone === null || zone >= 99.5) ? (
                 <p className="hint">All zones unhurt</p>
               ) : (
-                details.zones.map((zone, index) => (zone >= 99.5 ? null : <Meter key={LIVE_BODY_ZONES[index]} label={LIVE_BODY_ZONES[index]!} percent={zone} tone={need(zone)} />))
+                details.zones.map((zone, index) => (zone === null || zone >= 99.5 ? null : <Meter key={LIVE_BODY_ZONES[index]} label={LIVE_BODY_ZONES[index]!} percent={zone} tone={need(zone)} />))
               )}
             </section>
           )}

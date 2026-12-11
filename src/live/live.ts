@@ -56,7 +56,7 @@ const liveDetails = z.object({
   indoors: flag.optional(),
   wet: flag.optional(),
   airTemp: z.number().min(-100).max(100).optional(),
-  zones: z.array(percent).length(LIVE_BODY_ZONES.length).optional(),
+  zones: z.array(percent.nullable()).length(LIVE_BODY_ZONES.length).optional(),
 });
 
 /** The world block of `live.json`: judged apart from the players, so a bad one costs the Overview its card and nothing else. */
