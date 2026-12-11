@@ -41,6 +41,7 @@ function moved(mods: ModRef[], id: string, offset: number): ModRef[] {
 export function Mods() {
   const { config, saveContent } = useConfig();
   const modUpdates = useStatusOf(({ status }) => status?.updates.mods);
+  const liveOutdated = useStatusOf(({ status }) => status?.liveOutdated ?? false);
   const { run, pending } = useAction();
   const notify = useNotify();
   const confirm = useConfirm();
@@ -88,6 +89,7 @@ export function Mods() {
             pending={pending}
             updates={updates}
             builtIn={kind === 'serverMods' && config.instance.liveData.enabled}
+            builtInOutdated={liveOutdated}
             problems={problems.slice(offset, offset + content[kind].length)}
             onMove={(mod, offset) => void move(kind, mod, offset)}
             onRemove={(mod) => void remove(kind, mod)}
@@ -115,9 +117,11 @@ interface ModListProps {
   onAdd: (input: string) => Promise<boolean>;
   /** The manager's own live data mod follows the mods, loaded as a server mod; it is set under Config → Live data */
   builtIn: boolean;
+  /** The game runs an older build of it: the next start updates it */
+  builtInOutdated: boolean;
 }
 
-function ModList({ title, icon, mods, pending, updates, problems, onMove, onRemove, onAdd, builtIn }: ModListProps) {
+function ModList({ title, icon, mods, pending, updates, problems, onMove, onRemove, onAdd, builtIn, builtInOutdated }: ModListProps) {
   const [input, setInput] = useState('');
 
   const submit = async (event: FormEvent) => {
@@ -181,6 +185,7 @@ function ModList({ title, icon, mods, pending, updates, problems, onMove, onRemo
                 <span className="mod-title ellipsis">Live data bridge</span>
                 <span className="mod-folder mono ellipsis">@dzmbridge</span>
                 <Badge tone="muted">Built in</Badge>
+                {builtInOutdated && <Badge tone="warn">Restart to update</Badge>}
               </span>
               <span />
               <a className="link mod-id" href="#/config/live-data">

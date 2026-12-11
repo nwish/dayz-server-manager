@@ -16,7 +16,7 @@ const LIVE: FormSpec<LiveForm> = {
 
 /** Where live data stands now, and what to do next, in words. */
 function Progress() {
-  const status = useStatusOf(({ status }) => status && { live: status.live, state: status.state, restartNeeded: status.restartNeeded, reported: status.players.filter((player) => player.live).length, online: status.players.length });
+  const status = useStatusOf(({ status }) => status && { live: status.live, liveOutdated: status.liveOutdated, state: status.state, restartNeeded: status.restartNeeded, reported: status.players.filter((player) => player.live).length, online: status.players.length });
   if (!status || status.live === 'off') return null;
   const running = status.state !== 'stopped';
   const [tone, text] =
@@ -32,6 +32,7 @@ function Progress() {
   return (
     <p>
       <Badge tone={tone}>{status.live === 'receiving' ? 'Receiving' : 'Not receiving'}</Badge> {text}
+      {status.liveOutdated && <> The game runs an older version of the mod than this manager brings. <b>Restart the server</b> to update it.</>}
     </p>
   );
 }
