@@ -403,6 +403,10 @@ function Done({ serverInstalled, onDone }: { serverInstalled: boolean; onDone: (
         Server name, player limit and join password are set under Config → Game settings, best before the first start. A new server has no join password: anyone
         can join it.
       </p>
+      <p className="hint">
+        Optional: Config → Live data installs a small mod from the manager that shows each player's position, speed and health on Players → Online. It is off until you
+        switch it on, and takes effect at the next start.
+      </p>
     </section>
   );
 }
