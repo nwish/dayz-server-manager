@@ -19,6 +19,8 @@ modded class MissionServer
     protected static const string DZM_BRIDGE_DIRECTORY = "$profile:DZMBridge";
     protected static const string DZM_BRIDGE_CONFIG = "$profile:DZMBridge/config.json";
     protected static const string DZM_BRIDGE_LIVE = "$profile:DZMBridge/live.json";
+    // Replaced by the name of the build when the mod is packed (tools/live-mod/build.mjs); the manager tells from it whether the game runs the mod it brings.
+    protected static const string DZM_BRIDGE_BUILD = "@BUILD@";
 
     protected bool m_DZMBridgeEnabled;
     protected float m_DZMBridgeInterval;
@@ -76,7 +78,7 @@ modded class MissionServer
     protected void DZMBridgeWriteLiveData()
     {
         m_DZMBridgeSequence++;
-        string output = "{\"version\":1,\"seq\":" + m_DZMBridgeSequence + ",\"players\":[";
+        string output = "{\"version\":1,\"build\":\"" + DZM_BRIDGE_BUILD + "\",\"seq\":" + m_DZMBridgeSequence + ",\"players\":[";
         bool first = true;
 
         m_DZMBridgePlayers.Clear();
