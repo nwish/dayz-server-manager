@@ -59,6 +59,7 @@ export function Online() {
                       <th className="num">Speed</th>
                       <th className="num">Health</th>
                       <th className="num">Blood</th>
+                      <th className="num">Idle</th>
                     </>
                   )}
                   <th />
@@ -107,7 +108,7 @@ function LiveCells({ live, stale }: { live: LivePlayer | undefined; stale: boole
   if (!live || stale) {
     return (
       <>
-        {[0, 1, 2, 3].map((cell) => (
+        {[0, 1, 2, 3, 4].map((cell) => (
           <td key={cell} className="num">
             -
           </td>
@@ -123,6 +124,7 @@ function LiveCells({ live, stale }: { live: LivePlayer | undefined; stale: boole
       <td className="num">{live.speed < 1 ? '-' : `${Math.round(live.speed)} km/h`}</td>
       <td className="num">{Math.round(live.health)}%</td>
       <td className="num">{Math.round(live.blood / 50)}%</td>
+      <td className="num">{live.details?.idle !== undefined && live.details.idle >= 60 ? `${Math.floor(live.details.idle / 60)} min` : '-'}</td>
     </>
   );
 }
