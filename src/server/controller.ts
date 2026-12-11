@@ -8,7 +8,7 @@ import type { RecordEvent } from '../events.js';
 import { pruneLogs } from '../logfiles.js';
 import type { LogBus } from '../logs.js';
 import type { PlayerTracker } from '../players/tracker.js';
-import { BRIDGE_MOD, writeBridgeConfig } from '../live/bridge.js';
+import { BRIDGE_MOD, bundledBuild, writeBridgeConfig } from '../live/bridge.js';
 import type { LiveData } from '../live/live.js';
 import { messageOf, plural } from '../shared/format.js';
 import { modTitle } from '../shared/mods.js';
@@ -200,6 +200,8 @@ export class ServerController implements Downtime {
   private readonly exitListeners: (() => void)[] = [];
   /** Failed starts in a row, for the backoff */
   private failedStarts = 0;
+  /** The build of the bridge mod this manager brings, read once: undefined until then, null when it brings none */
+  private bundled?: string | null;
   /** Times of crashes and failed unattended starts */
   private failures: number[] = [];
 
@@ -263,6 +265,7 @@ export class ServerController implements Downtime {
         return reported ? { ...player, live: reported } : player;
       }),
       live: live.state,
+      liveOutdated: live.state === 'receiving' && this.bundledMod() !== null && live.build !== this.bundledMod(),
       operation: this.operation?.text ?? null,
       progress: this.operation?.progress ?? null,
       busy: this.isBusy,
@@ -595,6 +598,12 @@ export class ServerController implements Downtime {
       return [];
     }
     return [BRIDGE_MOD];
+  }
+
+  /** The build of the bridge mod this manager brings. It does not change while the manager runs. */
+  private bundledMod(): string | null {
+    if (this.bundled === undefined) this.bundled = bundledBuild(this.options.bridgeDir);
+    return this.bundled;
   }
 
   /**

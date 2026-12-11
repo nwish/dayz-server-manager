@@ -152,4 +152,13 @@ describe('LiveData', () => {
     expect(players.get(battlEyeGuid('76561190000000003'))?.details).toMatchObject({ water: 80 });
     expect(players.get(battlEyeGuid('76561190000000003'))?.details).not.toHaveProperty('zones');
   });
+
+  it('reports the build of the mod that wrote the file, and none for a mod that does not name one', () => {
+    const clock = START_MS + 60_000;
+    const live = new LiveData(at(), () => clock);
+    write({ version: 1, build: 'abcdef012345', players: [] }, clock);
+    expect(live.read(true, START)).toMatchObject({ state: 'receiving', build: 'abcdef012345' });
+    write({ version: 1, players: [PLAYER] }, clock, 100);
+    expect(live.read(true, START)).toMatchObject({ state: 'receiving', build: null });
+  });
 });

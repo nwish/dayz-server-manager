@@ -590,6 +590,8 @@ export interface Status {
   restartNeeded: boolean;
   players: Player[];
   live: LiveState;
+  /** The game runs an older (or another) build of the live data mod than this manager brings: it is updated by the next start */
+  liveOutdated: boolean;
   restart: RestartPlan | null;
   updates: UpdateState;
 }

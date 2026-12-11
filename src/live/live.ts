@@ -60,12 +60,14 @@ const liveDetails = z.object({
 });
 
 /** `live.json` as the mod writes it; its rows are judged one by one. */
-const liveFile = z.object({ version: z.literal(1), players: z.array(z.unknown()).max(2000) });
+const liveFile = z.object({ version: z.literal(1), build: z.string().max(64).optional(), players: z.array(z.unknown()).max(2000) });
 
 export interface Live {
   state: LiveState;
   /** The players the mod reports, by BattlEye GUID */
   players: Map<string, LivePlayer>;
+  /** The build of the mod that wrote the file, null for a mod that does not name it */
+  build: string | null;
 }
 
 /**
@@ -101,7 +103,7 @@ export class LiveData {
   /** The file as last looked at, by modification time and size, read or not */
   private seen = '';
   /** The last whole file: its players and when it was written; null before one was read in this run */
-  private snapshot: { players: Map<string, LivePlayer>; writtenAt: number } | null = null;
+  private snapshot: { players: Map<string, LivePlayer>; build: string | null; writtenAt: number } | null = null;
 
   constructor(
     private readonly serverDir: string,
@@ -110,7 +112,7 @@ export class LiveData {
 
   /** `startedAt`: when the running server started, null while it is stopped; a file from before is not this run's. */
   read(enabled: boolean, startedAt: string | null): Live {
-    const none = (state: LiveState): Live => ({ state, players: new Map() });
+    const none = (state: LiveState): Live => ({ state, players: new Map(), build: null });
     if (startedAt !== this.run) {
       this.run = startedAt;
       this.seen = '';
@@ -125,7 +127,7 @@ export class LiveData {
     }
     if (!this.snapshot) return none('waiting');
     const age = this.now() - this.snapshot.writtenAt;
-    return { state: Math.abs(age) > STALE_MS ? 'stale' : 'receiving', players: this.snapshot.players };
+    return { state: Math.abs(age) > STALE_MS ? 'stale' : 'receiving', players: this.snapshot.players, build: this.snapshot.build };
   }
 
   private look(startedAt: number): void {
@@ -148,7 +150,7 @@ export class LiveData {
 
   private load(text: string, writtenAt: number): void {
     try {
-      const { players } = liveFile.parse(JSON.parse(text));
+      const { players, build } = liveFile.parse(JSON.parse(text));
       const rows = players.flatMap((row): [string, LivePlayer][] => {
         const player = livePlayer.safeParse(row);
         if (!player.success) return [];
@@ -156,7 +158,7 @@ export class LiveData {
         const details: LiveDetails | undefined = liveDetails.safeParse(row).data;
         return [[battlEyeGuid(id), { steam64: id, ...rest, ...(details && { details }) }]];
       });
-      this.snapshot = { players: new Map(rows), writtenAt };
+      this.snapshot = { players: new Map(rows), build: build ?? null, writtenAt };
     } catch {
       // Half written, or not the mod's file: the last whole one stands.
     }
