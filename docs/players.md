@@ -17,8 +17,13 @@ metres, east / north), speed, health and blood, as the bridge mod inside the gam
 about every second. Until the mod reports, or when it stops, the cells show a dash and a note says
 why. **Details** on a row opens a window with the rest of what the mod reports, kept current while
 it is open: water, energy and stamina as bars, body heat, open wounds, broken legs, unconsciousness,
-toxicity, the item in the hands and illnesses (cholera, influenza, common cold, salmonella,
-pneumonia, poisoning, fever, an infected wound and a few more). A mod in the game older than the
+toxicity, illnesses (cholera, influenza, common cold, salmonella, pneumonia, poisoning, fever, an
+infected wound and a few more) and whether the player stands in a contaminated area. It also shows
+the item in the hands with its condition (for a weapon: rounds, whether one is chambered, and what
+is mounted on it), the damaged body zones, the direction the player faces, altitude, stance and
+pace, the air temperature, whether the player is wet or under a roof, and how long the player has
+stood still. The **Idle** column of the table shows that last one from a minute on, which tells an
+AFK player at a glance. A mod in the game older than the
 manager reports none of these, and the window says so. Only Admins and Owners see it: it shows where everybody is, and a Moderator may be a player
 too. See [Live data](server.md#live-data).
 
