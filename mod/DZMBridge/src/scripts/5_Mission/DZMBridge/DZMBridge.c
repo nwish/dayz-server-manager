@@ -4,6 +4,16 @@ class DZMBridgeConfig
     int intervalSeconds;
 };
 
+// What the bridge remembers of a player between two writes, to tell for how long the player has stood still.
+class DZMBridgeTrack
+{
+    float x;
+    float z;
+    float yaw;
+    float idle;
+    int seen;
+};
+
 modded class MissionServer
 {
     protected static const string DZM_BRIDGE_DIRECTORY = "$profile:DZMBridge";
@@ -15,6 +25,7 @@ modded class MissionServer
     protected float m_DZMBridgeElapsed;
     protected int m_DZMBridgeSequence;
     protected ref array<Man> m_DZMBridgePlayers;
+    protected ref map<string, ref DZMBridgeTrack> m_DZMBridgeTracks;
 
     override void OnInit()
     {
@@ -44,6 +55,7 @@ modded class MissionServer
         m_DZMBridgeInterval = interval;
         m_DZMBridgeEnabled = true;
         m_DZMBridgePlayers = new array<Man>;
+        m_DZMBridgeTracks = new map<string, ref DZMBridgeTrack>;
     }
 
     override void OnUpdate(float timeslice)
@@ -98,7 +110,14 @@ modded class MissionServer
             output += ",\"speed\":" + DZMBridgeFormat(velocity.Length() * 3.6);
             output += ",\"health\":" + DZMBridgeFormat(player.GetHealth("", "Health"));
             output += ",\"blood\":" + DZMBridgeFormat(player.GetHealth("", "Blood"));
-            output += ",\"shock\":" + DZMBridgeFormat(player.GetHealth("", "Shock")) + DZMBridgeDetails(player) + "}";
+            output += ",\"shock\":" + DZMBridgeFormat(player.GetHealth("", "Shock")) + DZMBridgeDetails(player, identity.GetPlainId()) + "}";
+        }
+
+        // Players who have gone are forgotten, so a player who comes back starts at zero.
+        for (int track = m_DZMBridgeTracks.Count() - 1; track >= 0; track--)
+        {
+            if (m_DZMBridgeTracks.GetElement(track).seen != m_DZMBridgeSequence)
+                m_DZMBridgeTracks.RemoveElement(track);
         }
 
         output += "]}";
@@ -112,7 +131,7 @@ modded class MissionServer
     }
 
     // The needs and condition of a player, as further fields of the player's entry, each cut to what a window of details shows.
-    protected string DZMBridgeDetails(PlayerBase player)
+    protected string DZMBridgeDetails(PlayerBase player, string id)
     {
         string details = "";
         details += ",\"water\":" + DZMBridgePercent(player.GetStatWater());
@@ -136,10 +155,134 @@ modded class MissionServer
 
         EntityAI hands = player.GetEntityInHands();
         if (hands)
-            details += ",\"hands\":\"" + hands.GetType() + "\"";
+            details += ",\"hands\":\"" + hands.GetType() + "\"" + DZMBridgeHands(hands);
 
+        details += DZMBridgeMovement(player, id);
+        details += DZMBridgeEnvironment(player);
+        details += ",\"zones\":" + DZMBridgeZones(player);
         details += ",\"effects\":" + DZMBridgeEffects(player);
         return details;
+    }
+
+    // The item in the hands beyond its name: its condition and, for a weapon, the ammunition and what is mounted on it.
+    protected string DZMBridgeHands(EntityAI hands)
+    {
+        string text = "";
+        float healthMax = hands.GetMaxHealth("", "");
+        if (healthMax > 0)
+            text += ",\"handsHealth\":" + DZMBridgeFormat(hands.GetHealth("", "") / healthMax * 100.0);
+
+        Weapon weapon = Weapon.Cast(hands);
+        if (!weapon)
+            return text;
+
+        int muzzle = weapon.GetCurrentMuzzle();
+        int ammo = weapon.GetInternalMagazineCartridgeCount(muzzle);
+        Magazine magazine = weapon.GetMagazine(muzzle);
+        if (magazine)
+            ammo += magazine.GetAmmoCount();
+        text += ",\"ammo\":" + ammo + ",\"chambered\":" + DZMBridgeFlag(weapon.IsChamberFull(muzzle));
+
+        string mounted = "";
+        GameInventory inventory = weapon.GetInventory();
+        int count = inventory.AttachmentCount();
+        if (count > 8)
+            count = 8;
+        for (int index = 0; index < count; index++)
+        {
+            EntityAI attachment = inventory.GetAttachmentFromIndex(index);
+            // The magazine is told above.
+            if (!attachment || Magazine.Cast(attachment))
+                continue;
+            if (mounted != "")
+                mounted += ",";
+            mounted += "\"" + attachment.GetType() + "\"";
+        }
+        return text + ",\"mounted\":[" + mounted + "]";
+    }
+
+    // Where the player looks and how the player moves: compass bearing (0 north, 90 east), height, stance and pace of the game's own numbering, and how long the player has stood still.
+    protected string DZMBridgeMovement(PlayerBase player, string id)
+    {
+        vector position = player.GetPosition();
+        float yaw = player.GetOrientation()[0];
+        if (yaw < 0)
+            yaw += 360.0;
+
+        string text = ",\"heading\":" + DZMBridgeFormat(yaw) + ",\"altitude\":" + DZMBridgeFormat(position[1]);
+        HumanMovementState state = player.m_MovementState;
+        if (state)
+            text += ",\"stance\":" + state.m_iStanceIdx + ",\"movement\":" + state.m_iMovement;
+        text += ",\"swimming\":" + DZMBridgeFlag(player.IsSwimming()) + ",\"inVehicle\":" + DZMBridgeFlag(player.IsInVehicle());
+        text += ",\"idle\":" + DZMBridgeIdle(position, yaw, id);
+        return text;
+    }
+
+    // Seconds since the player last moved more than a metre or turned more than a few degrees.
+    protected string DZMBridgeIdle(vector position, float yaw, string id)
+    {
+        DZMBridgeTrack track = m_DZMBridgeTracks.Get(id);
+        if (!track)
+        {
+            track = new DZMBridgeTrack();
+            track.x = position[0];
+            track.z = position[2];
+            track.yaw = yaw;
+            m_DZMBridgeTracks.Insert(id, track);
+        }
+        else
+        {
+            float dx = position[0] - track.x;
+            float dz = position[2] - track.z;
+            float turn = yaw - track.yaw;
+            if (turn > 180.0)
+                turn -= 360.0;
+            else if (turn < -180.0)
+                turn += 360.0;
+
+            if (dx * dx + dz * dz < 1.0 && Math.AbsFloat(turn) < 3.0)
+            {
+                track.idle += m_DZMBridgeInterval;
+            }
+            else
+            {
+                track.idle = 0;
+                track.x = position[0];
+                track.z = position[2];
+                track.yaw = yaw;
+            }
+        }
+        track.seen = m_DZMBridgeSequence;
+        return DZMBridgeFormat(track.idle);
+    }
+
+    // What the surroundings do to the player: wet, under a roof, and the air temperature the game works with (degrees Celsius).
+    protected string DZMBridgeEnvironment(PlayerBase player)
+    {
+        string text = ",\"indoors\":" + DZMBridgeFlag(player.IsSoundInsideBuilding());
+        PlayerStat<int> wet = player.GetStatWet();
+        if (wet)
+            text += ",\"wet\":" + DZMBridgeFlag(wet.Get() > 0);
+        if (player.m_Environment)
+            text += ",\"airTemp\":" + DZMBridgeFormat(player.m_Environment.GetTemperature());
+        return text;
+    }
+
+    // The health of the body zones as percent of each one's own maximum, in the order head, neck, torso, left arm, left hand, right arm, right hand, left leg, left foot, right leg, right foot.
+    protected string DZMBridgeZones(PlayerBase player)
+    {
+        string zones = DZMBridgeZone(player, "Head") + "," + DZMBridgeZone(player, "Neck") + "," + DZMBridgeZone(player, "Torso") + ",";
+        zones += DZMBridgeZone(player, "LeftArm") + "," + DZMBridgeZone(player, "LeftHand") + "," + DZMBridgeZone(player, "RightArm") + "," + DZMBridgeZone(player, "RightHand") + ",";
+        zones += DZMBridgeZone(player, "LeftLeg") + "," + DZMBridgeZone(player, "LeftFoot") + "," + DZMBridgeZone(player, "RightLeg") + "," + DZMBridgeZone(player, "RightFoot");
+        return "[" + zones + "]";
+    }
+
+    protected string DZMBridgeZone(PlayerBase player, string zone)
+    {
+        float healthMax = player.GetMaxHealth(zone, "Health");
+        if (healthMax <= 0)
+            return "100.0";
+        return DZMBridgeFormat(player.GetHealth(zone, "Health") / healthMax * 100.0);
     }
 
     // A stat as percent of its range, one decimal; 0 for a stat the player does not have.
@@ -175,6 +318,7 @@ modded class MissionServer
         DZMBridgeEffect(modifiers, eModifiers.MDF_BRAIN, "brain", list);
         DZMBridgeEffect(modifiers, eModifiers.MDF_FEVER, "fever", list);
         DZMBridgeEffect(modifiers, eModifiers.MDF_BURNING, "burning", list);
+        DZMBridgeEffect(modifiers, eModifiers.MDF_AREAEXPOSURE, "contaminated", list);
         // Hunger and thirst are not modifiers that come and go: those run all the time. The needs say it.
         PlayerStat<float> energy = player.GetStatEnergy();
         if (energy && energy.Get() <= PlayerConstants.LOW_ENERGY_THRESHOLD)
