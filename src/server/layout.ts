@@ -54,6 +54,13 @@ const RUNTIME_FILE = /\.(log|rpt|adm|mdmp)$/i;
 /** Logs and dumps the game and mods write at runtime, by name. Never configuration, never worth keeping long. */
 export const isRuntimeFile = (relative: string) => RUNTIME_FILE.test(relative);
 
+/** The bridge mod's folder in profiles/, with the config the manager writes for it and the file it rewrites. */
+export const BRIDGE_PROFILE = 'DZMBridge';
+export const BRIDGE_CONFIG = 'config.json';
+export const BRIDGE_LIVE = 'live.json';
+/** The mod's live file: a snapshot rewritten in place every second, never configuration and never worth keeping. */
+export const isLiveData = (relative: string) => relative.toLowerCase() === `${PROFILES}/${BRIDGE_PROFILE}/${BRIDGE_LIVE}`.toLowerCase();
+
 const GAME_DATA = ['DataCache', 'users'].map((folder) => `${PROFILES}/${folder}/`);
 /**
  * What the game itself keeps in profiles/ besides logs and dumps: its cache and its own profile.

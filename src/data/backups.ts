@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { HttpError } from '../errors.js';
 import type { RecordEvent } from '../events.js';
 import type { Downtime, StoppedWork } from '../server/downtime.js';
-import { ACCESS_FILES, BATTLEYE, isNativeCode, isRuntimeFile, isWorldFolder, missionDir, missionPath, MISSIONS, PROFILES, profilesDir, worldFolders } from '../server/layout.js';
+import { ACCESS_FILES, BATTLEYE, isLiveData, isNativeCode, isRuntimeFile, isWorldFolder, missionDir, missionPath, MISSIONS, PROFILES, profilesDir, worldFolders } from '../server/layout.js';
 import { messageOf } from '../shared/format.js';
 import { mapOf } from '../shared/missions.js';
 import {
@@ -338,6 +338,6 @@ function leftOut(root: string, dir: string): string[] {
   return fs
     .readdirSync(path.join(root, dir), { recursive: true, withFileTypes: true })
     .map((entry) => ({ entry, relative: path.relative(root, path.join(entry.parentPath, entry.name)).split(path.sep).join('/') }))
-    .filter(({ entry, relative }) => entry.isSymbolicLink() || (dir === PROFILES && entry.isFile() && (isRuntimeFile(relative) || isNativeCode(relative))))
+    .filter(({ entry, relative }) => entry.isSymbolicLink() || (dir === PROFILES && entry.isFile() && (isRuntimeFile(relative) || isLiveData(relative) || isNativeCode(relative))))
     .map(({ relative }) => relative);
 }

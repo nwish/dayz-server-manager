@@ -1,17 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
-import { profilesDir } from '../server/layout.js';
+import { BRIDGE_LIVE, BRIDGE_PROFILE, profilesDir } from '../server/layout.js';
 import { battlEyeGuid } from '../players/ids.js';
 import { STEAM64 } from '../shared/players.js';
 import type { LivePlayer, LiveState } from '../shared/types.js';
 
-/** The mod's folder in the game's profiles/. */
-export const BRIDGE_PROFILE = 'DZMBridge';
-/** What the manager writes for the mod at every start. */
-export const BRIDGE_CONFIG = 'config.json';
-/** What the mod writes, once per interval. */
-export const BRIDGE_LIVE = 'live.json';
 /** The live file counts as stale when it has not been written for this long. */
 export const STALE_MS = 10_000;
 /** A file larger than this is not read: the mod's is a few KB. */
@@ -41,9 +35,12 @@ export interface Live {
  */
 export class LiveData {
   private readonly file: string;
+  /** The run the cache below belongs to: players from an earlier run are never shown */
+  private run: string | null = null;
+  /** The file as last looked at, by modification time and size, read or not */
   private seen = '';
-  private players = new Map<string, LivePlayer>();
-  private readable = false;
+  /** The last whole file: its players and when it was written; null before one was read in this run */
+  private snapshot: { players: Map<string, LivePlayer>; writtenAt: number } | null = null;
 
   constructor(
     serverDir: string,
@@ -55,25 +52,30 @@ export class LiveData {
   /** `startedAt`: when the running server started, null while it is stopped; a file from before is not this run's. */
   read(enabled: boolean, startedAt: string | null): Live {
     const none = (state: LiveState): Live => ({ state, players: new Map() });
+    if (startedAt !== this.run) {
+      this.run = startedAt;
+      this.seen = '';
+      this.snapshot = null;
+    }
     if (!enabled) return none('off');
     const stat = fs.statSync(this.file, { throwIfNoEntry: false });
     if (!stat || startedAt === null || stat.mtimeMs < Date.parse(startedAt) || stat.size > MAX_BYTES) return none('waiting');
     const version = `${stat.mtimeMs}:${stat.size}`;
     if (version !== this.seen) {
       this.seen = version;
-      this.load();
+      this.load(stat.mtimeMs);
     }
-    if (!this.readable) return none('waiting');
-    return { state: this.now() - stat.mtimeMs > STALE_MS ? 'stale' : 'receiving', players: this.players };
+    if (!this.snapshot) return none('waiting');
+    // From the last whole file: a file that keeps failing to read does not keep old players current.
+    return { state: this.now() - this.snapshot.writtenAt > STALE_MS ? 'stale' : 'receiving', players: this.snapshot.players };
   }
 
-  private load(): void {
+  private load(writtenAt: number): void {
     try {
       const { players } = liveFile.parse(JSON.parse(fs.readFileSync(this.file, 'utf8')));
-      this.players = new Map(players.map(({ id, ...rest }) => [battlEyeGuid(id), { steam64: id, ...rest }]));
-      this.readable = true;
+      this.snapshot = { players: new Map(players.map(({ id, ...rest }) => [battlEyeGuid(id), { steam64: id, ...rest }])), writtenAt };
     } catch {
-      // Half written, or not the mod's file: what was read before stands.
+      // Half written, or not the mod's file: the last whole one stands.
     }
   }
 }
