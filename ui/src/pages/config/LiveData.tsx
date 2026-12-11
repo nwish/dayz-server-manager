@@ -1,8 +1,10 @@
-import { Badge, FormSection, Toggle } from '../../components';
+import { useState } from 'react';
+import { Badge, Button, FormSection, Toggle } from '../../components';
 import { OnlineIcon } from '../../icons';
 import { ConfigLoading } from '../../session';
 import { useStatusOf } from '../../status';
 import { useInstanceForm, type FormSpec } from './form';
+import { LiveRawDialog } from './LiveRaw';
 import { SettingsForm } from './SettingsForm';
 
 interface LiveForm {
@@ -16,6 +18,7 @@ const LIVE: FormSpec<LiveForm> = {
 
 /** Where live data stands now, and what to do next, in words. */
 function Progress() {
+  const [viewing, setViewing] = useState(false);
   const status = useStatusOf(({ status }) => status && { live: status.live, liveOutdated: status.liveOutdated, state: status.state, restartNeeded: status.restartNeeded, reported: status.players.filter((player) => player.live).length, online: status.players.length });
   if (!status || status.live === 'off') return null;
   const running = status.state !== 'stopped';
@@ -39,6 +42,13 @@ function Progress() {
           <Badge tone="warn">Update available</Badge> The game runs an older version of the mod than this manager brings. <b>Restart the server</b> to update it.
         </p>
       )}
+      {/* Anyone who may open this page may read the file: it needs the same permission as the map. */}
+      <p>
+        <Button variant="ghost" onClick={() => setViewing(true)}>
+          View live data file
+        </Button>
+      </p>
+      {viewing && <LiveRawDialog onClose={() => setViewing(false)} />}
     </>
   );
 }

@@ -265,3 +265,12 @@ fieldset.checks.hook-event-list {
     white-space: normal;
   }
 }
+
+/* The live data file in a window: as tall as the screen allows, scrolling inside. */
+.live-raw {
+  max-height: 60vh;
+  margin: 0;
+  overflow: auto;
+  font-size: var(--fs-label);
+  white-space: pre;
+}
