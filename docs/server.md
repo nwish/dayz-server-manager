@@ -61,7 +61,9 @@ Every second the mod writes each player's position, speed, health, blood, needs 
 Online. While it is on, Mods shows it under Server only as a read-only "Built in" row after the
 other server mods; the folder name `dzmbridge` is reserved for it. The mod needs no signing key and no
 change for players. The card shows where it stands: saved, waiting for the mod, receiving, or
-stopped reporting. While it reports, the Overview also has a **Game world** card with the server's
+stopped reporting. **View live data file** on the card opens `live.json` as the mod last wrote it,
+indented and with the time it was written, for checking what the mod reports; it holds everyone's
+position, so it needs the same role as the map. The file itself stays out of the file editor. While it reports, the Overview also has a **Game world** card with the server's
 frame rate (flagged when it falls below 20), the game's date and time, the weather and the wind.
 Those are no secret of the players' places, so everyone who sees the Overview sees the card; it is
 absent while live data is off or the mod has not reported. The mod names its build, a short hash of its sources that the manager's build
