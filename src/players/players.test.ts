@@ -224,7 +224,7 @@ describe('Bans', () => {
   it('reads and writes battleye/bans.txt while the server is stopped', async () => {
     const now = new Date('2026-12-01T10:00:00Z');
     const seconds = now.getTime() / 1000;
-    const server = { busy: false, status: () => ({ state: 'stopped' as ServerState, rconConnected: false }), command: async () => '' };
+    const server = { busy: false, runStatus: () => ({ state: 'stopped' as ServerState, rconConnected: false }), command: async () => '' };
     put('server/battleye/bans.txt', `${GUID_A} -1 Cheating\n${GUID_B} ${seconds - 60} Over\n10.0.0.9 ${seconds + 600} Spam\n`);
     const bans = new Bans(at('server'), server, () => now);
 
@@ -242,7 +242,7 @@ describe('Bans', () => {
 
     server.busy = true;
     await expect(bans.add(GUID_A, 0, '')).rejects.toThrow('Another operation');
-    const starting = new Bans(at('server'), { ...server, status: () => ({ state: 'starting', rconConnected: false }) });
+    const starting = new Bans(at('server'), { ...server, runStatus: () => ({ state: 'starting', rconConnected: false }) });
     await expect(starting.list()).rejects.toThrow('RCon is not connected');
   });
 });

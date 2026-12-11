@@ -15,7 +15,8 @@ that player, since slots are reused.
 With **Live data** on (Config → Live data), the table also shows each player's position (world
 metres, east / north), speed, health and blood, as the bridge mod inside the game reports them
 about every second. Until the mod reports, or when it stops, the cells show a dash and a note says
-why. See [Live data](server.md#live-data).
+why. Only Admins and Owners see it: it shows where everybody is, and a Moderator may be a player
+too. See [Live data](server.md#live-data).
 
 ## Chat
 

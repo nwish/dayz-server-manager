@@ -126,7 +126,7 @@ function standInGame() {
     markRestartNeeded: () => server.restartNotes++,
     configCheck: () => ({ state: 'not-installed' }),
     /** RCon as the player routes see it: connected */
-    status: () => ({ state: 'running' as const, rconConnected: true }),
+    runStatus: () => ({ state: 'running' as const, rconConnected: true }),
     /** Answers `players` with one player in slot 0, `bans` with one ban of each kind */
     command: async (command: string) => {
       rcon.push(command);

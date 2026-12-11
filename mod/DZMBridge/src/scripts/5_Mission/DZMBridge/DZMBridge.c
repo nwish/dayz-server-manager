@@ -28,8 +28,10 @@ modded class MissionServer
         if (!FileExist(DZM_BRIDGE_CONFIG))
             return;
 
-        DZMBridgeConfig config = new DZMBridgeConfig();
-        JsonFileLoader<DZMBridgeConfig>.JsonLoadFile(DZM_BRIDGE_CONFIG, config);
+        DZMBridgeConfig config;
+        string errorMessage;
+        if (!JsonFileLoader<DZMBridgeConfig>.LoadFile(DZM_BRIDGE_CONFIG, config, errorMessage))
+            return;
         if (!config.enabled)
             return;
 

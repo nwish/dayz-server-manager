@@ -2,10 +2,25 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import type { ConfigPackage } from '../shared/types.js';
+import type { ConfigPackage, Status } from '../shared/types.js';
 import { BUSY, liveSetUp } from './testing.js';
 
 describe('server actions', () => {
+  it('tells whether live player data is on only to those who may use the map', async () => {
+    const { call, cookie, store, signedIn } = await liveSetUp();
+    const mia = await signedIn('mia', 'moderator');
+    const liveFor = async (as: string) => {
+      const status = (await call('GET', '/api/status', undefined, as)).body as Status;
+      return status.live;
+    };
+    expect(await liveFor(cookie)).toBe('off');
+    const { instance, revisions } = store.loadExact();
+    store.saveInstance({ ...instance, liveData: { enabled: true } }, revisions.instance);
+    // The game is stopped: the admin waits for the mod; a moderator, who may be a player too, sees no sign of it.
+    expect(await liveFor(cookie)).toBe('waiting');
+    expect(await liveFor(mia)).toBe('off');
+  });
+
   it('starts, restarts and stops the game for whoever asks, each as one operation that shows in the status', async () => {
     const { call, cookie, runner, events, run, status, idle, holdUpdates, signedIn, backupList } = await liveSetUp();
     expect((await call('POST', '/api/server/explode', undefined, cookie)).status).toBe(400);

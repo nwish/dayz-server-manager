@@ -60,7 +60,9 @@ Every second the mod writes each player's position, speed, health and blood to
 `profiles/DZMBridge/live.json`; the manager reads that file and shows the values on Players →
 Online. The folder name `dzmbridge` is reserved for it. The mod needs no signing key and no
 change for players. The card shows where it stands: saved, waiting for the mod, receiving, or
-stopped reporting. The file is runtime data: it is left out of config packages, the file editor
+stopped reporting. Only Admins and Owners receive the values; the manager sends Moderators none and
+hides the feature from them. The manager opens the file without following links and ignores rows
+that are not players. The file is runtime data: it is left out of config packages, the file editor
 and backups.
 
 ## Stopping

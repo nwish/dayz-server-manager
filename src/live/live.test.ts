@@ -53,13 +53,34 @@ describe('LiveData', () => {
     expect(torn.state).toBe('receiving');
     expect(torn.players.size).toBe(1);
 
-    // Not an ID, not a number, another version: refused as a whole.
-    for (const bad of [{ version: 1, players: [{ ...PLAYER, id: 'abc' }] }, { version: 1, players: [{ ...PLAYER, x: 'far' }] }, { version: 2, players: [] }]) {
-      write(bad, clock, 100);
-      expect(live.read(true, START).players.size).toBe(1);
-    }
-    write({ version: 1, players: [] }, clock, 50);
+    // A row that is not a player is skipped and the others stay; another version is refused as a whole.
+    write({ version: 1, players: [{ ...PLAYER, id: 'abc' }, PLAYER, { ...PLAYER, x: 'far' }, { ...PLAYER, id: '76561190000000002', speed: 1e9 }] }, clock, 100);
+    expect([...live.read(true, START).players.values()].map((player) => player.steam64)).toEqual([STEAM]);
+    write({ version: 2, players: [] }, clock, 50);
+    expect(live.read(true, START).players.size).toBe(1);
+    write({ version: 1, players: [] }, clock, 20);
     expect(live.read(true, START).players.size).toBe(0);
+  });
+
+  it('does not trust a file that lies in the future, and survives what the game side can leave in its place', () => {
+    const clock = START_MS + 60_000;
+    const live = new LiveData(at(), () => clock);
+    write({ version: 1, players: [PLAYER] }, clock, -STALE_MS * 3);
+    expect(live.read(true, START).state).toBe('stale');
+
+    // A link in the place of the file, or of its folder, is not followed; nothing throws.
+    fs.rmSync(at(FILE));
+    fs.writeFileSync(at('elsewhere.json'), JSON.stringify({ version: 1, players: [PLAYER] }));
+    try {
+      fs.symlinkSync(at('elsewhere.json'), at(FILE));
+    } catch {
+      return; // Windows without the right to make links
+    }
+    expect(live.read(true, START).state).toBe('waiting');
+    fs.rmSync(at(FILE));
+    fs.rmSync(at('profiles/DZMBridge'), { recursive: true });
+    fs.symlinkSync(at('.'), at('profiles/DZMBridge'), 'junction');
+    expect(live.read(true, START).state).toBe('waiting');
   });
 
   it('shows nothing of an earlier run, and stops calling old players current when the file keeps failing', () => {

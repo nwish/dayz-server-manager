@@ -559,7 +559,7 @@ export class ServerController implements Downtime {
     const mirrors = installing.map((mod) => mirrorOf(mod, sourceOf(mod.id), serverDir));
     const folders = installMods(installing, sourceOf, serverDir, mirrors);
     if (bridge.length > 0) {
-      writeBridgeConfig(serverDir);
+      if (!writeBridgeConfig(serverDir)) this.log('Live data: profiles/DZMBridge is not a real folder, so the mod has no config and stays off');
       if (mirrors.at(-1) !== 'current') this.options.record('updated', 'Live data mod installed');
     }
     for (const [mirror, done] of [['missing', 'installed'], ['outdated', 'updated']] as const) {
