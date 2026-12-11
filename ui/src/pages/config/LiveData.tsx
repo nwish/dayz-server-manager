@@ -30,10 +30,16 @@ function Progress() {
             ? (['warn', 'Waiting for the mod to report. It begins once the game has loaded the mod.'] as const)
             : (['warn', 'Saved. Start the server to install the mod.'] as const);
   return (
-    <p>
-      <Badge tone={tone}>{status.live === 'receiving' ? 'Receiving' : 'Not receiving'}</Badge> {text}
-      {status.liveOutdated && <> The game runs an older version of the mod than this manager brings. <b>Restart the server</b> to update it.</>}
-    </p>
+    <>
+      <p>
+        <Badge tone={tone}>{status.live === 'receiving' ? 'Receiving' : 'Not receiving'}</Badge> {text}
+      </p>
+      {status.liveOutdated && (
+        <p>
+          <Badge tone="warn">Update available</Badge> The game runs an older version of the mod than this manager brings. <b>Restart the server</b> to update it.
+        </p>
+      )}
+    </>
   );
 }
 
