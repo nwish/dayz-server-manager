@@ -120,4 +120,36 @@ describe('LiveData', () => {
     expect(players.get(battlEyeGuid('76561190000000003'))).not.toHaveProperty('details');
     expect(players.size).toBe(3);
   });
+
+  it('reads where the player looks and stands, the body zones and the weapon, and drops the details when one of them is wrong', () => {
+    const clock = START_MS + 60_000;
+    const live = new LiveData(at(), () => clock);
+    const base = { water: 80, energy: 40, stamina: 100, toxicity: 0, heat: 0, bleeding: 0, brokenLegs: 0, unconscious: 0, effects: ['contaminated'] };
+    const more = {
+      handsHealth: 90.5,
+      ammo: 12,
+      chambered: 1,
+      mounted: ['PSO11Optic', 'M4_Suppressor'],
+      heading: 359.9,
+      altitude: 213.4,
+      stance: 4,
+      movement: 1,
+      swimming: 0,
+      inVehicle: 0,
+      idle: 125,
+      indoors: 1,
+      wet: 0,
+      airTemp: -3.5,
+      zones: [100, 100, 100, 100, 100, 100, 100, 50, 100, 100, 100],
+    };
+    write({ version: 1, players: [{ ...PLAYER, ...base, ...more }, { ...PLAYER, id: '76561190000000002', ...base, ...more, zones: [100] }, { ...PLAYER, id: '76561190000000003', ...base }] }, clock);
+    const players = live.read(true, START).players;
+    expect(players.get(battlEyeGuid(STEAM))?.details).toMatchObject({ ...more, chambered: true, swimming: false, inVehicle: false, indoors: true, wet: false, effects: ['contaminated'] });
+    // One wrong field drops the details, not the player.
+    expect(players.get(battlEyeGuid('76561190000000002'))).toMatchObject({ x: 7500.5 });
+    expect(players.get(battlEyeGuid('76561190000000002'))).not.toHaveProperty('details');
+    // A mod from before these fields still gives the rest.
+    expect(players.get(battlEyeGuid('76561190000000003'))?.details).toMatchObject({ water: 80 });
+    expect(players.get(battlEyeGuid('76561190000000003'))?.details).not.toHaveProperty('zones');
+  });
 });

@@ -5,7 +5,7 @@ import { READ_FLAGS } from '../logfiles.js';
 import { battlEyeGuid } from '../players/ids.js';
 import { BRIDGE_LIVE, BRIDGE_PROFILE, PROFILES } from '../server/layout.js';
 import { STEAM64 } from '../shared/players.js';
-import { LIVE_EFFECTS, type LiveDetails, type LivePlayer, type LiveState } from '../shared/types.js';
+import { LIVE_BODY_ZONES, LIVE_EFFECTS, type LiveDetails, type LivePlayer, type LiveState } from '../shared/types.js';
 
 /** The live file counts as stale when it has not been written for this long, or lies this far in the future. */
 export const STALE_MS = 10_000;
@@ -38,6 +38,25 @@ const liveDetails = z.object({
     .regex(/^\w{1,100}$/)
     .optional(),
   effects: z.array(z.enum(LIVE_EFFECTS)).max(LIVE_EFFECTS.length),
+  // Later additions to what the mod reports: absent from a mod of an earlier version.
+  handsHealth: percent.optional(),
+  ammo: z.number().int().min(0).max(10_000).optional(),
+  chambered: flag.optional(),
+  mounted: z
+    .array(z.string().regex(/^\w{1,100}$/))
+    .max(8)
+    .optional(),
+  heading: z.number().min(0).max(360).optional(),
+  altitude: z.number().min(-1000).max(20_000).optional(),
+  stance: z.number().int().min(-1).max(10).optional(),
+  movement: z.number().int().min(-2).max(10).optional(),
+  swimming: flag.optional(),
+  inVehicle: flag.optional(),
+  idle: z.number().min(0).max(1e8).optional(),
+  indoors: flag.optional(),
+  wet: flag.optional(),
+  airTemp: z.number().min(-100).max(100).optional(),
+  zones: z.array(percent).length(LIVE_BODY_ZONES.length).optional(),
 });
 
 /** `live.json` as the mod writes it; its rows are judged one by one. */

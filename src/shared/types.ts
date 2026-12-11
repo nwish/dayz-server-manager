@@ -323,6 +323,7 @@ export const LIVE_EFFECTS = [
   'thirsty',
   'brokenArms',
   'infection',
+  'contaminated',
 ] as const;
 export type LiveEffect = (typeof LIVE_EFFECTS)[number];
 
@@ -342,7 +343,36 @@ export interface LiveDetails {
   /** Class name of the item in the hands */
   hands?: string;
   effects: LiveEffect[];
+  // What follows is absent from a mod of an earlier version.
+  /** Condition of the item in the hands, percent */
+  handsHealth?: number;
+  /** Rounds in the magazine and the chamber of a weapon in the hands */
+  ammo?: number;
+  chambered?: boolean;
+  /** Class names of what is mounted on a weapon in the hands */
+  mounted?: string[];
+  /** Compass bearing the player faces: 0 north, 90 east */
+  heading?: number;
+  /** Height above sea level in metres */
+  altitude?: number;
+  /** The game's stance number: 0 standing, 1 crouching, 2 prone, 3 to 5 the same with the weapon raised */
+  stance?: number;
+  /** The game's pace: 0 still, 1 walking, 2 running, 3 sprinting, 4 running crouched */
+  movement?: number;
+  swimming?: boolean;
+  inVehicle?: boolean;
+  /** Seconds since the player last moved or turned */
+  idle?: number;
+  indoors?: boolean;
+  wet?: boolean;
+  /** The air temperature the game works with, degrees Celsius */
+  airTemp?: number;
+  /** Health of the body zones as percent of each one's maximum, in the order of `LIVE_BODY_ZONES` */
+  zones?: number[];
 }
+
+/** The body zones the mod reports, in the order of `LiveDetails.zones`. */
+export const LIVE_BODY_ZONES = ['Head', 'Neck', 'Torso', 'Left arm', 'Left hand', 'Right arm', 'Right hand', 'Left leg', 'Left foot', 'Right leg', 'Right foot'] as const;
 
 /**
  * Where the live data from the bridge mod stands: `off` while it is not enabled, `waiting` until
