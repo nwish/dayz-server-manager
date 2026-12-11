@@ -26,6 +26,9 @@ modded class MissionServer
     protected float m_DZMBridgeInterval;
     protected float m_DZMBridgeElapsed;
     protected int m_DZMBridgeSequence;
+    // Frames the server has simulated since the last write, and the time they took: the frame rate is their quotient.
+    protected int m_DZMBridgeFrames;
+    protected float m_DZMBridgeFrameTime;
     protected ref array<Man> m_DZMBridgePlayers;
     protected ref map<string, ref DZMBridgeTrack> m_DZMBridgeTracks;
 
@@ -37,6 +40,8 @@ modded class MissionServer
         m_DZMBridgeInterval = 1.0;
         m_DZMBridgeElapsed = 0.0;
         m_DZMBridgeSequence = 0;
+        m_DZMBridgeFrames = 0;
+        m_DZMBridgeFrameTime = 0.0;
 
         if (!FileExist(DZM_BRIDGE_CONFIG))
             return;
@@ -67,6 +72,8 @@ modded class MissionServer
         if (!m_DZMBridgeEnabled)
             return;
 
+        m_DZMBridgeFrames++;
+        m_DZMBridgeFrameTime += timeslice;
         m_DZMBridgeElapsed += timeslice;
         if (m_DZMBridgeElapsed < m_DZMBridgeInterval)
             return;
@@ -142,7 +149,14 @@ modded class MissionServer
         int minute;
         GetGame().GetWorld().GetDate(year, month, day, hour, minute);
 
-        string text = "{\"fps\":" + GetFPS() + ",\"year\":" + year + ",\"month\":" + month + ",\"day\":" + day + ",\"hour\":" + hour + ",\"minute\":" + minute;
+        // The game's own GetFPS() reads 0 on a dedicated server, so the frames are counted here.
+        int fps = 0;
+        if (m_DZMBridgeFrameTime > 0)
+            fps = Math.Round(m_DZMBridgeFrames / m_DZMBridgeFrameTime);
+        m_DZMBridgeFrames = 0;
+        m_DZMBridgeFrameTime = 0.0;
+
+        string text = "{\"fps\":" + fps + ",\"year\":" + year + ",\"month\":" + month + ",\"day\":" + day + ",\"hour\":" + hour + ",\"minute\":" + minute;
         text += ",\"night\":" + DZMBridgeFlag(GetGame().GetWorld().IsNight());
 
         Weather weather = GetGame().GetWeather();
