@@ -12,7 +12,7 @@ import { BanDialog } from './BanDialog';
 import { Stats } from './Stats';
 
 export function Online() {
-  const server = useStatusOf(({ status }) => status && { players: status.players, rcon: status.rconConnected, stopped: status.state === 'stopped', live: status.live });
+  const server = useStatusOf(({ status }) => status && { players: status.players, rcon: status.rconConnected, stopped: status.state === 'stopped', live: status.live, outdated: status.liveOutdated });
   const { run, pending } = useAction();
   const prompt = usePrompt();
   const refresh = useRefreshStatus();
@@ -46,6 +46,7 @@ export function Online() {
           <Broadcast />
           {server.live === 'waiting' && <p className="hint">Live data: waiting for the mod to report. It starts with the server.</p>}
           {server.live === 'stale' && <p className="hint">Live data: the mod has stopped reporting.</p>}
+          {server.outdated && <p className="hint">Live data: the game runs an older version of the mod than this manager brings. Restart the server to get all details.</p>}
           <div className="table-scroll">
             <table>
               <thead>
