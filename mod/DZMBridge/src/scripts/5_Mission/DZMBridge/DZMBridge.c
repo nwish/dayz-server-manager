@@ -176,12 +176,18 @@ modded class MissionServer
         if (!weapon)
             return text;
 
-        int muzzle = weapon.GetCurrentMuzzle();
-        int ammo = weapon.GetInternalMagazineCartridgeCount(muzzle);
-        Magazine magazine = weapon.GetMagazine(muzzle);
-        if (magazine)
-            ammo += magazine.GetAmmoCount();
-        text += ",\"ammo\":" + ammo + ",\"chambered\":" + DZMBridgeFlag(weapon.IsChamberFull(muzzle));
+        // Rounds in every chamber and internal magazine, and in the magazine in the weapon; a fired casing is not a round.
+        int ammo = 0;
+        for (int muzzle = 0; muzzle < weapon.GetMuzzleCount(); muzzle++)
+        {
+            ammo += weapon.GetTotalCartridgeCount(muzzle);
+            Magazine magazine = weapon.GetMagazine(muzzle);
+            if (magazine)
+                ammo += magazine.GetAmmoCount();
+        }
+        int current = weapon.GetCurrentMuzzle();
+        bool chambered = !weapon.IsChamberEmpty(current) && !weapon.IsChamberFiredOut(current);
+        text += ",\"ammo\":" + ammo + ",\"chambered\":" + DZMBridgeFlag(chambered);
 
         string mounted = "";
         GameInventory inventory = weapon.GetInventory();
