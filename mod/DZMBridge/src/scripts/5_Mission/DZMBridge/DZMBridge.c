@@ -20,7 +20,6 @@ modded class MissionServer
     {
         super.OnInit();
 
-        m_DZMBridgePlayers = new array<Man>;
         m_DZMBridgeEnabled = false;
         m_DZMBridgeInterval = 1.0;
         m_DZMBridgeElapsed = 0.0;
@@ -42,6 +41,7 @@ modded class MissionServer
 
         m_DZMBridgeInterval = interval;
         m_DZMBridgeEnabled = true;
+        m_DZMBridgePlayers = new array<Man>;
     }
 
     override void OnUpdate(float timeslice)
@@ -82,13 +82,13 @@ modded class MissionServer
             first = false;
 
             vector position = player.GetPosition();
-            vector velocity = player.GetVelocity();
+            vector velocity = GetVelocity(player);
             HumanCommandVehicle command = player.GetCommand_Vehicle();
             if (command)
             {
                 Transport transport = command.GetTransport();
                 if (transport)
-                    velocity = transport.GetVelocity();
+                    velocity = GetVelocity(transport);
             }
 
             output += "{\"id\":\"" + identity.GetPlainId() + "\",\"x\":" + DZMBridgeFormat(position[0]);

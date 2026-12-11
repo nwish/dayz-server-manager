@@ -1,0 +1,10 @@
+name = "DZMBridge";
+picture = "";
+logo = "";
+logoOver = "";
+logoSmall = "";
+action = "";
+tooltip = "DZMBridge";
+overview = "Live player data bridge for DayZ Server Manager";
+author = "DayZ Server Manager";
+version = "1.0";
