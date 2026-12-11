@@ -21,6 +21,36 @@ describe('server actions', () => {
     expect(await liveFor(mia)).toBe('off');
   });
 
+  it('says when the game runs another build of the live data mod than the manager brings, and says it only to those who see live data', async () => {
+    const { call, cookie, store, dir, at, put, start, signedIn, status } = await liveSetUp();
+    const { instance, revisions } = store.loadExact();
+    store.saveInstance({ ...instance, liveData: { enabled: true } }, revisions.instance);
+    // The build this manager brings; the folder holds no mod, so the start installs none.
+    fs.mkdirSync(path.join(dir, 'no-bridge'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'no-bridge/version.txt'), 'bbbbbbbbbbbb\n');
+    await start();
+    const mia = await signedIn('mia', 'moderator');
+
+    let written = Date.now();
+    /** The mod writes its file: of this build, or of one that does not name its build */
+    const report = (build?: string) => {
+      put('profiles/DZMBridge/live.json', JSON.stringify({ version: 1, ...(build && { build }), players: [] }));
+      // Every write has its own time, so that one of the same size is read again.
+      written += 1000;
+      fs.utimesSync(at('profiles/DZMBridge/live.json'), new Date(written), new Date(written));
+    };
+
+    report('aaaaaaaaaaaa');
+    expect(await status()).toMatchObject({ live: 'receiving', liveOutdated: true });
+    const asModerator = (await call('GET', '/api/status', undefined, mia)).body as Status;
+    expect(asModerator.liveOutdated).toBe(false);
+    report('bbbbbbbbbbbb');
+    expect((await status()).liveOutdated).toBe(false);
+    // A mod from before builds were named is older than any.
+    report();
+    expect((await status()).liveOutdated).toBe(true);
+  });
+
   it('starts, restarts and stops the game for whoever asks, each as one operation that shows in the status', async () => {
     const { call, cookie, runner, events, run, status, idle, holdUpdates, signedIn, backupList } = await liveSetUp();
     expect((await call('POST', '/api/server/explode', undefined, cookie)).status).toBe(400);

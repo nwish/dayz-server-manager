@@ -34,7 +34,7 @@ export function serverRoutes(app: FastifyInstance, { store, controller, maintena
     const status = { name: instance.name, maxPlayers: instance.maxPlayers, mission: content.mission, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, modules: activeModules(content), ...controller.status(), ...maintenance.status() };
     // Where everybody is, live, is for those who may use the map: a moderator may be a player too.
     if (can(signedIn(request).role, 'config')) return status;
-    return { ...status, live: 'off', players: status.players.map(({ live: _live, ...player }) => player) };
+    return { ...status, live: 'off', liveOutdated: false, players: status.players.map(({ live: _live, ...player }) => player) };
   });
 
   app.post('/api/server/:action', allow('server'), async (request, reply) => {

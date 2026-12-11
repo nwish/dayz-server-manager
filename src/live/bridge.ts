@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { writeAtomic } from '../atomic.js';
 import { BRIDGE_CONFIG } from '../server/layout.js';
@@ -20,4 +21,14 @@ export function writeBridgeConfig(serverDir: string): boolean {
   if (!folder) return false;
   writeAtomic(path.join(folder, BRIDGE_CONFIG), JSON.stringify({ enabled: true, intervalSeconds: INTERVAL_SECONDS }));
   return true;
+}
+
+/** The build of the mod the manager brings, as the build wrote it next to the mod; null when this build of the manager has none. */
+export function bundledBuild(bridgeDir: string): string | null {
+  try {
+    const build = fs.readFileSync(path.join(bridgeDir, 'version.txt'), 'utf8').trim();
+    return /^[0-9a-f]{12}$/.test(build) ? build : null;
+  } catch {
+    return null;
+  }
 }
