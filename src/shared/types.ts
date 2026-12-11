@@ -374,6 +374,13 @@ export interface LiveDetails {
 /** The body zones the mod reports, in the order of `LiveDetails.zones`. */
 export const LIVE_BODY_ZONES = ['Head', 'Neck', 'Torso', 'Left arm', 'Left hand', 'Right arm', 'Right hand', 'Left leg', 'Left foot', 'Right leg', 'Right foot'] as const;
 
+/** The live file as the mod last wrote it, for looking at it. */
+export interface LiveRaw {
+  text: string;
+  /** When the file was last written */
+  modifiedAt: string;
+}
+
 /** The server and the world it simulates, from the bridge mod. */
 export interface LiveWorld {
   /** The game's frame rate: the server's tick rate, averaged over its last frames */

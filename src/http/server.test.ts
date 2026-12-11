@@ -78,6 +78,25 @@ describe('server actions', () => {
     expect((await status()).liveWorld).toBeNull();
   });
 
+  it('shows the live file as the mod wrote it, only to those who may use the map, and not what a link in its place points to', async () => {
+    const { call, cookie, put, at, signedIn } = await liveSetUp();
+    const mia = await signedIn('mia', 'moderator');
+    expect((await call('GET', '/api/live/raw', undefined, cookie)).status).toBe(404);
+
+    put('profiles/DZMBridge/live.json', '{"version":1,"players":[]}');
+    expect((await call('GET', '/api/live/raw', undefined, cookie)).body).toEqual({ text: '{"version":1,"players":[]}', modifiedAt: expect.any(String) });
+    expect((await call('GET', '/api/live/raw', undefined, mia)).status).toBe(403);
+
+    fs.rmSync(at('profiles/DZMBridge/live.json'));
+    fs.writeFileSync(at('elsewhere.txt'), 'secret');
+    try {
+      fs.symlinkSync(at('elsewhere.txt'), at('profiles/DZMBridge/live.json'));
+    } catch {
+      return; // Windows without the right to make links
+    }
+    expect((await call('GET', '/api/live/raw', undefined, cookie)).status).toBe(404);
+  });
+
   it('starts, restarts and stops the game for whoever asks, each as one operation that shows in the status', async () => {
     const { call, cookie, runner, events, run, status, idle, holdUpdates, signedIn, backupList } = await liveSetUp();
     expect((await call('POST', '/api/server/explode', undefined, cookie)).status).toBe(400);

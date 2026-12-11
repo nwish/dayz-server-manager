@@ -13,7 +13,7 @@ import { BRIDGE_MOD, bundledBuild, writeBridgeConfig } from '../live/bridge.js';
 import type { LiveData } from '../live/live.js';
 import { messageOf, plural } from '../shared/format.js';
 import { modTitle } from '../shared/mods.js';
-import type { ConfigCheck, ContentConfig, EventData, Finding, ModRef, Progress, ServerState, StartedMods, Status } from '../shared/types.js';
+import type { ConfigCheck, ContentConfig, EventData, Finding, LiveRaw, ModRef, Progress, ServerState, StartedMods, Status } from '../shared/types.js';
 import { steamProgress } from '../steam/progress.js';
 import type { SteamCmd } from '../steam/steamcmd.js';
 import { launchArgs, writeBattlEyeCfg, writeServerCfg } from './cfg.js';
@@ -620,6 +620,11 @@ export class ServerController implements Downtime {
       return [];
     }
     return [BRIDGE_MOD];
+  }
+
+  /** The live file as the mod wrote it, null when there is none to read. */
+  liveRaw(): LiveRaw | null {
+    return this.options.live.raw();
   }
 
   /** The build of the bridge mod this manager brings. It does not change while the manager runs. */
