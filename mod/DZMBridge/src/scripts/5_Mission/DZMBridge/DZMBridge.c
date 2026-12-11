@@ -31,6 +31,8 @@ modded class MissionServer
     protected float m_DZMBridgeFrameTime;
     protected ref array<Man> m_DZMBridgePlayers;
     protected ref map<string, ref DZMBridgeTrack> m_DZMBridgeTracks;
+    // The damage zones a kind of character has, by its class: reading one it does not have is a script error that ends the write.
+    protected ref map<string, ref TStringArray> m_DZMBridgeZoneNames;
 
     override void OnInit()
     {
@@ -63,6 +65,7 @@ modded class MissionServer
         m_DZMBridgeEnabled = true;
         m_DZMBridgePlayers = new array<Man>;
         m_DZMBridgeTracks = new map<string, ref DZMBridgeTrack>;
+        m_DZMBridgeZoneNames = new map<string, ref TStringArray>;
     }
 
     override void OnUpdate(float timeslice)
@@ -321,17 +324,28 @@ modded class MissionServer
         return text;
     }
 
-    // The health of the body zones as percent of each one's own maximum, in the order head, neck, torso, left arm, left hand, right arm, right hand, left leg, left foot, right leg, right foot.
+    // The health of the body zones as percent of each one's own maximum, in the order head, torso, left arm, left hand, right arm, right hand, left leg, left foot, right leg, right foot; null for a zone this character does not have.
     protected string DZMBridgeZones(PlayerBase player)
     {
-        string zones = DZMBridgeZone(player, "Head") + "," + DZMBridgeZone(player, "Neck") + "," + DZMBridgeZone(player, "Torso") + ",";
-        zones += DZMBridgeZone(player, "LeftArm") + "," + DZMBridgeZone(player, "LeftHand") + "," + DZMBridgeZone(player, "RightArm") + "," + DZMBridgeZone(player, "RightHand") + ",";
-        zones += DZMBridgeZone(player, "LeftLeg") + "," + DZMBridgeZone(player, "LeftFoot") + "," + DZMBridgeZone(player, "RightLeg") + "," + DZMBridgeZone(player, "RightFoot");
+        string type = player.GetType();
+        TStringArray names = m_DZMBridgeZoneNames.Get(type);
+        if (!names)
+        {
+            names = new TStringArray;
+            player.GetDamageZones(names);
+            m_DZMBridgeZoneNames.Insert(type, names);
+        }
+
+        string zones = DZMBridgeZone(player, names, "Head") + "," + DZMBridgeZone(player, names, "Torso") + ",";
+        zones += DZMBridgeZone(player, names, "LeftArm") + "," + DZMBridgeZone(player, names, "LeftHand") + "," + DZMBridgeZone(player, names, "RightArm") + "," + DZMBridgeZone(player, names, "RightHand") + ",";
+        zones += DZMBridgeZone(player, names, "LeftLeg") + "," + DZMBridgeZone(player, names, "LeftFoot") + "," + DZMBridgeZone(player, names, "RightLeg") + "," + DZMBridgeZone(player, names, "RightFoot");
         return "[" + zones + "]";
     }
 
-    protected string DZMBridgeZone(PlayerBase player, string zone)
+    protected string DZMBridgeZone(PlayerBase player, TStringArray names, string zone)
     {
+        if (names.Find(zone) < 0)
+            return "null";
         float healthMax = player.GetMaxHealth(zone, "Health");
         if (healthMax <= 0)
             return "100.0";
