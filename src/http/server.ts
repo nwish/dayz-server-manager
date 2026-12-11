@@ -5,8 +5,9 @@ import type { ServerController } from '../server/controller.js';
 import { plural } from '../shared/format.js';
 import { RESTART_PLAN_MINUTES } from '../shared/limits.js';
 import { activeModules } from '../shared/modules.js';
+import { can } from '../shared/roles.js';
 import { SERVER_ACTIONS, type RconAnswer, type RestartPlan, type ServerAction, type Status } from '../shared/types.js';
-import { allow } from './access.js';
+import { allow, signedIn } from './access.js';
 import { rconText } from './changes.js';
 import { detached, shortText, type Services } from './routes.js';
 
@@ -28,9 +29,12 @@ export function serverRoutes(app: FastifyInstance, { store, controller, maintena
 
   app.get('/api/health', allow('public'), async () => ({ ok: true }));
 
-  app.get('/api/status', allow('view'), async (): Promise<Status> => {
+  app.get('/api/status', allow('view'), async (request): Promise<Status> => {
     const { instance, content } = store.load();
-    return { name: instance.name, maxPlayers: instance.maxPlayers, mission: content.mission, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, modules: activeModules(content), ...controller.status(), ...maintenance.status() };
+    const status = { name: instance.name, maxPlayers: instance.maxPlayers, mission: content.mission, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, modules: activeModules(content), ...controller.status(), ...maintenance.status() };
+    // Where everybody is, live, is for those who may use the map: a moderator may be a player too.
+    if (can(signedIn(request).role, 'config')) return status;
+    return { ...status, live: 'off', players: status.players.map(({ live: _live, ...player }) => player) };
   });
 
   app.post('/api/server/:action', allow('server'), async (request, reply) => {

@@ -1,25 +1,27 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
-import { BRIDGE_LIVE, BRIDGE_PROFILE, profilesDir } from '../server/layout.js';
+import { READ_FLAGS } from '../logfiles.js';
 import { battlEyeGuid } from '../players/ids.js';
+import { BRIDGE_LIVE, BRIDGE_PROFILE, PROFILES } from '../server/layout.js';
 import { STEAM64 } from '../shared/players.js';
 import type { LivePlayer, LiveState } from '../shared/types.js';
 
-/** The live file counts as stale when it has not been written for this long. */
+/** The live file counts as stale when it has not been written for this long, or lies this far in the future. */
 export const STALE_MS = 10_000;
 /** A file larger than this is not read: the mod's is a few KB. */
 const MAX_BYTES = 1024 * 1024;
+/** Open without waiting: a pipe planted in the file's place must not block the manager. */
+const OPEN_FLAGS = READ_FLAGS | (fs.constants.O_NONBLOCK ?? 0);
 
-const finite = z.number().finite();
+const coordinate = z.number().min(-1e6).max(1e6);
+const reading = z.number().min(0).max(1e5);
 
-/** `live.json` as the mod writes it. */
-const liveFile = z.object({
-  version: z.literal(1),
-  players: z
-    .array(z.object({ id: z.string().regex(STEAM64), x: finite, z: finite, speed: finite, health: finite, blood: finite, shock: finite }))
-    .max(2000),
-});
+/** One player of `live.json`. */
+const livePlayer = z.object({ id: z.string().regex(STEAM64), x: coordinate, z: coordinate, speed: z.number().min(0).max(1000), health: reading, blood: reading, shock: reading });
+
+/** `live.json` as the mod writes it; its rows are judged one by one. */
+const liveFile = z.object({ version: z.literal(1), players: z.array(z.unknown()).max(2000) });
 
 export interface Live {
   state: LiveState;
@@ -28,13 +30,33 @@ export interface Live {
 }
 
 /**
+ * A folder of the server folder that is a real folder, made when `create` says so. The game can
+ * create links in profiles/, and the manager follows none of them: null for a link or a file.
+ */
+export function plainFolder(folder: string, create = false): string | null {
+  let stat = fs.lstatSync(folder, { throwIfNoEntry: false });
+  if (!stat && create) {
+    fs.mkdirSync(folder);
+    stat = fs.lstatSync(folder);
+  }
+  return stat?.isDirectory() ? folder : null;
+}
+
+/** The mod's folder in profiles/, null unless it and profiles/ are real folders (made when `create` says so). */
+export function bridgeFolder(serverDir: string, create = false): string | null {
+  const profiles = plainFolder(path.join(serverDir, PROFILES), create);
+  return profiles && plainFolder(path.join(profiles, BRIDGE_PROFILE), create);
+}
+
+/**
  * Reads the file the bridge mod rewrites in the game's profiles/ folder. Read when asked, only
- * when the file has changed since, so asking often costs one `stat`. The mod rewrites the file in
- * place, so a read can catch it half written: that read changes nothing, the players of the one
- * before stay until a whole file is read.
+ * when the file has changed since, so asking often costs one `open` and `fstat`. The mod rewrites
+ * the file in place, so a read can catch it half written: that read changes nothing, the players of
+ * the last whole file stay, and how current they are is judged by when that file was written. The
+ * file is whatever the game side leaves there, so it is opened without following a link or
+ * waiting for a writer, and never read past its size limit.
  */
 export class LiveData {
-  private readonly file: string;
   /** The run the cache below belongs to: players from an earlier run are never shown */
   private run: string | null = null;
   /** The file as last looked at, by modification time and size, read or not */
@@ -43,11 +65,9 @@ export class LiveData {
   private snapshot: { players: Map<string, LivePlayer>; writtenAt: number } | null = null;
 
   constructor(
-    serverDir: string,
+    private readonly serverDir: string,
     private readonly now: () => number = Date.now,
-  ) {
-    this.file = path.join(profilesDir(serverDir), BRIDGE_PROFILE, BRIDGE_LIVE);
-  }
+  ) {}
 
   /** `startedAt`: when the running server started, null while it is stopped; a file from before is not this run's. */
   read(enabled: boolean, startedAt: string | null): Live {
@@ -58,22 +78,43 @@ export class LiveData {
       this.snapshot = null;
     }
     if (!enabled) return none('off');
-    const stat = fs.statSync(this.file, { throwIfNoEntry: false });
-    if (!stat || startedAt === null || stat.mtimeMs < Date.parse(startedAt) || stat.size > MAX_BYTES) return none('waiting');
-    const version = `${stat.mtimeMs}:${stat.size}`;
-    if (version !== this.seen) {
-      this.seen = version;
-      this.load(stat.mtimeMs);
+    if (startedAt === null) return none('waiting');
+    try {
+      this.look(Date.parse(startedAt));
+    } catch {
+      // Not there yet, a link, a pipe, no permission: no data, and never an error for whoever asks.
     }
     if (!this.snapshot) return none('waiting');
-    // From the last whole file: a file that keeps failing to read does not keep old players current.
-    return { state: this.now() - this.snapshot.writtenAt > STALE_MS ? 'stale' : 'receiving', players: this.snapshot.players };
+    const age = this.now() - this.snapshot.writtenAt;
+    return { state: Math.abs(age) > STALE_MS ? 'stale' : 'receiving', players: this.snapshot.players };
   }
 
-  private load(writtenAt: number): void {
+  private look(startedAt: number): void {
+    const folder = bridgeFolder(this.serverDir);
+    if (!folder) return;
+    const handle = fs.openSync(path.join(folder, BRIDGE_LIVE), OPEN_FLAGS);
     try {
-      const { players } = liveFile.parse(JSON.parse(fs.readFileSync(this.file, 'utf8')));
-      this.snapshot = { players: new Map(players.map(({ id, ...rest }) => [battlEyeGuid(id), { steam64: id, ...rest }])), writtenAt };
+      const stat = fs.fstatSync(handle);
+      if (!stat.isFile() || stat.size > MAX_BYTES || stat.mtimeMs < startedAt) return;
+      const version = `${stat.mtimeMs}:${stat.size}`;
+      if (version === this.seen) return;
+      this.seen = version;
+      const buffer = Buffer.alloc(stat.size);
+      const read = fs.readSync(handle, buffer, 0, buffer.length, 0);
+      this.load(buffer.toString('utf8', 0, read), stat.mtimeMs);
+    } finally {
+      fs.closeSync(handle);
+    }
+  }
+
+  private load(text: string, writtenAt: number): void {
+    try {
+      const { players } = liveFile.parse(JSON.parse(text));
+      const rows = players.flatMap((row) => {
+        const player = livePlayer.safeParse(row);
+        return player.success ? [player.data] : [];
+      });
+      this.snapshot = { players: new Map(rows.map(({ id, ...rest }) => [battlEyeGuid(id), { steam64: id, ...rest }])), writtenAt };
     } catch {
       // Half written, or not the mod's file: the last whole one stands.
     }

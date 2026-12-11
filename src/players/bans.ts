@@ -2,11 +2,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { writeAtomic } from '../atomic.js';
 import { HttpError } from '../errors.js';
+import type { RunStatus } from '../server/controller.js';
 import { ACCESS_FILES } from '../server/layout.js';
 import { parsePlayers } from '../server/rcon.js';
 import { oneLine } from '../shared/messages.js';
 import { BE_GUID, IPV4, STEAM64 } from '../shared/players.js';
-import type { Ban, Status } from '../shared/types.js';
+import type { Ban } from '../shared/types.js';
 import { battlEyeGuid } from './ids.js';
 
 /** A ban as BattlEye keeps it; the player's name is added by whoever knows it. */
@@ -15,7 +16,7 @@ type BanEntry = Omit<Ban, 'name'>;
 /** What the ban list needs of the server. */
 interface BanServer {
   readonly busy: boolean;
-  status(): Pick<Status, 'state' | 'rconConnected'>;
+  runStatus(): Pick<RunStatus, 'state' | 'rconConnected'>;
   command(command: string): Promise<string>;
 }
 
@@ -102,7 +103,7 @@ export class Bans {
 
   /** RCon while connected, the file while the server is stopped; a write also waits for other operations. */
   private source(write = false): 'rcon' | 'file' {
-    const { state, rconConnected } = this.server.status();
+    const { state, rconConnected } = this.server.runStatus();
     if (rconConnected) return 'rcon';
     if (state !== 'stopped') throw new HttpError(409, 'RCon is not connected yet, try again in a moment');
     if (write && this.server.busy) throw new HttpError(409, 'Another operation is in progress');
