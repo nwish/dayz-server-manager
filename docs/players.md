@@ -19,7 +19,8 @@ why. **Details** on a row opens a window with the rest of what the mod reports, 
 it is open: water, energy and stamina as bars, body heat, open wounds, broken legs, unconsciousness,
 toxicity, illnesses (cholera, influenza, common cold, salmonella, pneumonia, poisoning, fever, an
 infected wound and a few more) and whether the player stands in a contaminated area. It also shows
-the item in the hands with its condition (for a weapon: rounds, whether one is chambered, and what
+the nearest named place of the map (also a **Location** column in the table: the name within half a
+kilometre, "near" it up to two and a half), the item in the hands with its condition (for a weapon: rounds, whether one is chambered, and what
 is mounted on it), the damaged body zones, the direction the player faces, altitude, stance and
 pace, the air temperature, whether the player is wet or under a roof, and how long the player has
 stood still. The **Idle** column of the table shows that last one from a minute on, which tells an
