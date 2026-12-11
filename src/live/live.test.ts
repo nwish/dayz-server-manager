@@ -140,7 +140,7 @@ describe('LiveData', () => {
       indoors: 1,
       wet: 0,
       airTemp: -3.5,
-      zones: [100, 100, 100, 100, 100, 100, 100, 50, 100, 100, 100],
+      zones: [100, 100, 100, null, 100, 100, 50, 100, 100, 100],
     };
     write({ version: 1, players: [{ ...PLAYER, ...base, ...more }, { ...PLAYER, id: '76561190000000002', ...base, ...more, zones: [100] }, { ...PLAYER, id: '76561190000000003', ...base }] }, clock);
     const players = live.read(true, START).players;
