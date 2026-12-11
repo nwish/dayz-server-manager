@@ -33,6 +33,11 @@ modded class MissionServer
     protected ref map<string, ref DZMBridgeTrack> m_DZMBridgeTracks;
     // The damage zones a kind of character has, by its class: reading one it does not have is a script error that ends the write.
     protected ref map<string, ref TStringArray> m_DZMBridgeZoneNames;
+    // The named places of the map (towns, villages, camps, hills, ruins, stations), read from the game's world config once: names and positions side by side.
+    protected bool m_DZMBridgePlacesLoaded;
+    protected ref array<string> m_DZMBridgePlaceNames;
+    protected ref array<float> m_DZMBridgePlaceX;
+    protected ref array<float> m_DZMBridgePlaceZ;
 
     override void OnInit()
     {
@@ -88,6 +93,8 @@ modded class MissionServer
     protected void DZMBridgeWriteLiveData()
     {
         m_DZMBridgeSequence++;
+        if (!m_DZMBridgePlacesLoaded)
+            DZMBridgeLoadPlaces();
         string output = "{\"version\":1,\"build\":\"" + DZM_BRIDGE_BUILD + "\",\"seq\":" + m_DZMBridgeSequence + ",\"world\":" + DZMBridgeWorld() + ",\"players\":[";
         bool first = true;
 
@@ -270,8 +277,86 @@ modded class MissionServer
         if (state)
             text += ",\"stance\":" + state.m_iStanceIdx + ",\"movement\":" + state.m_iMovement;
         text += ",\"swimming\":" + DZMBridgeFlag(player.IsSwimming()) + ",\"inVehicle\":" + DZMBridgeFlag(player.IsInVehicle());
+        text += DZMBridgePlaceFields(position);
         text += ",\"idle\":" + DZMBridgeIdle(position, yaw, id);
         return text;
+    }
+
+    // Reads the places of the map from its world config: CfgWorlds <world> Names, one class each with a type and a position (x, z). Sea areas, view points and offices say little and are left out.
+    protected void DZMBridgeLoadPlaces()
+    {
+        m_DZMBridgePlacesLoaded = true;
+        m_DZMBridgePlaceNames = new array<string>;
+        m_DZMBridgePlaceX = new array<float>;
+        m_DZMBridgePlaceZ = new array<float>;
+
+        string path = "CfgWorlds " + GetGame().GetWorldName() + " Names";
+        int count = GetGame().ConfigGetChildrenCount(path);
+        for (int index = 0; index < count; index++)
+        {
+            string place = "";
+            if (!GetGame().ConfigGetChildName(path, index, place))
+                continue;
+
+            string kind = "";
+            GetGame().ConfigGetText(path + " " + place + " type", kind);
+            if (!DZMBridgeIsPlaceKind(kind))
+                continue;
+
+            TFloatArray position = new TFloatArray;
+            GetGame().ConfigGetFloatArray(path + " " + place + " position", position);
+            if (position.Count() < 2)
+                continue;
+
+            m_DZMBridgePlaceNames.Insert(DZMBridgePlaceName(place));
+            m_DZMBridgePlaceX.Insert(position[0]);
+            m_DZMBridgePlaceZ.Insert(position[1]);
+        }
+        Print("[DZMBridge] named places found: " + m_DZMBridgePlaceNames.Count());
+    }
+
+    protected bool DZMBridgeIsPlaceKind(string kind)
+    {
+        return kind == "Capital" || kind == "City" || kind == "Village" || kind == "Local" || kind == "Camp" || kind == "Hill" || kind == "Ruin" || kind == "RailroadStation";
+    }
+
+    // The name of a place from its class: "Settlement_Chernogorsk" is Chernogorsk, "Branzow_castle" is Branzow castle. The class name is Latin on every map; the name inside the class is not.
+    protected string DZMBridgePlaceName(string place)
+    {
+        TStringArray prefixes = {"Settlement_", "Camp_", "Hill_", "Ruin_", "RailroadStation_"};
+        foreach (string prefix : prefixes)
+        {
+            if (place.IndexOf(prefix) == 0)
+            {
+                place = place.Substring(prefix.Length(), place.Length() - prefix.Length());
+                break;
+            }
+        }
+        place.Replace("_", " ");
+        return place;
+    }
+
+    // The nearest named place to a position and its distance in metres, as further fields of the player's entry; nothing when the map has none.
+    protected string DZMBridgePlaceFields(vector position)
+    {
+        int nearest = -1;
+        float best = 0;
+        for (int index = 0; index < m_DZMBridgePlaceNames.Count(); index++)
+        {
+            float dx = position[0] - m_DZMBridgePlaceX[index];
+            float dz = position[2] - m_DZMBridgePlaceZ[index];
+            float squared = dx * dx + dz * dz;
+            if (nearest < 0 || squared < best)
+            {
+                nearest = index;
+                best = squared;
+            }
+        }
+        if (nearest < 0)
+            return "";
+
+        int metres = Math.Round(Math.Sqrt(best));
+        return ",\"place\":\"" + m_DZMBridgePlaceNames[nearest] + "\",\"placeDistance\":" + metres;
     }
 
     // Seconds since the player last moved more than a metre or turned more than a few degrees.
