@@ -308,9 +308,14 @@ modded class MissionServer
             if (position.Count() < 2)
                 continue;
 
-            m_DZMBridgePlaceNames.Insert(DZMBridgePlaceName(place));
+            string label = "";
+            GetGame().ConfigGetText(path + " " + place + " name", label);
+            m_DZMBridgePlaceNames.Insert(DZMBridgePlaceName(place, label));
             m_DZMBridgePlaceX.Insert(position[0]);
             m_DZMBridgePlaceZ.Insert(position[1]);
+            // The first few, so that a map with names the mod does not make sense of can be looked at in the log.
+            if (m_DZMBridgePlaceNames.Count() <= 5)
+                Print("[DZMBridge] place class " + place + ", name \"" + label + "\", kind " + kind + " -> " + m_DZMBridgePlaceNames[m_DZMBridgePlaceNames.Count() - 1]);
         }
         Print("[DZMBridge] named places found: " + m_DZMBridgePlaceNames.Count());
     }
@@ -320,9 +325,14 @@ modded class MissionServer
         return kind == "Capital" || kind == "City" || kind == "Village" || kind == "Local" || kind == "Camp" || kind == "Hill" || kind == "Ruin" || kind == "RailroadStation";
     }
 
-    // The name of a place from its class: "Settlement_Chernogorsk" is Chernogorsk, "Branzow_castle" is Branzow castle. The class name is Latin on every map; the name inside the class is not.
-    protected string DZMBridgePlaceName(string place)
+    // What to call a place. The name inside its config class when that is plain text (a string table key is translated first); otherwise the class name without its prefix, "Settlement_Chernogorsk" being Chernogorsk. Chernarus keeps its names in Cyrillic and so falls back to the class; a custom map may call its classes City_9 and keep the real name inside.
+    protected string DZMBridgePlaceName(string place, string label)
     {
+        if (label.Length() > 1 && (label.Get(0) == "$" || label.Get(0) == "#"))
+            label = Widget.TranslateString("#" + label.Substring(1, label.Length() - 1));
+        if (DZMBridgeIsPlainName(label))
+            return label;
+
         TStringArray prefixes = {"Settlement_", "Camp_", "Hill_", "Ruin_", "RailroadStation_"};
         foreach (string prefix : prefixes)
         {
@@ -334,6 +344,23 @@ modded class MissionServer
         }
         place.Replace("_", " ");
         return place;
+    }
+
+    // Printable ASCII without quote and backslash, so that it goes into the JSON as it is. A key that was not translated starts with # or $ and is no name.
+    protected bool DZMBridgeIsPlainName(string name)
+    {
+        if (name.Length() < 1 || name.Length() > 60)
+            return false;
+        string first = name.Get(0);
+        if (first == "#" || first == "$")
+            return false;
+        for (int index = 0; index < name.Length(); index++)
+        {
+            int code = name.Get(index).ToAscii();
+            if (code < 32 || code > 126 || code == 34 || code == 92)
+                return false;
+        }
+        return true;
     }
 
     // The nearest named place to a position and its distance in metres, as further fields of the player's entry; nothing when the map has none.
