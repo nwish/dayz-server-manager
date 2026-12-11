@@ -51,14 +51,27 @@ export function LiveData() {
 
   return (
     <SettingsForm title="Live data" icon={OnlineIcon} {...form.props}>
-      <FormSection
-        title="Live player data"
-        help="Installs a small mod from the manager into the server. Every second it reports each player's position, speed, health and blood, shown on Players → Online. Nothing is downloaded from Steam."
-      >
+      <FormSection title="Live player data">
+        <p>
+          Installs a small server mod that comes with the manager and reports what happens inside the game, once a second. Nothing is downloaded from Steam, and players need
+          nothing.
+        </p>
+        <ul className="hints">
+          <li>
+            <b>Players → Online:</b> each player's position, speed, health and blood, and how long they have stood still. Spot who is driving, who is hurt and who is AFK.
+          </li>
+          <li>
+            <b>Details</b> on a player: water, energy and body heat; bleeding, broken legs and illnesses such as cholera; damaged body zones; the weapon in hand with its
+            rounds and attachments; stance, facing and altitude.
+          </li>
+          <li>
+            <b>Overview → Game world:</b> the server's frame rate, the game's time of day, the weather and the wind.
+          </li>
+        </ul>
         <Toggle label="Report live player data" checked={draft.enabled} onChange={(enabled) => patch({ enabled })} />
         <p className="hint">
           The mod runs inside the game process, so this is your choice to make: it adds a little work every second, and like any mod it can conflict with others. It takes
-          effect at the next start; turning it off removes the mod at the next start. Players need nothing: it is a server-side mod.
+          effect at the next start; turning it off removes the mod at the next start. Only Admins and Owners see the player data.
         </p>
         <Progress />
       </FormSection>
