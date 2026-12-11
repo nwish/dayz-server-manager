@@ -56,6 +56,11 @@ const liveDetails = z.object({
   indoors: flag.optional(),
   wet: flag.optional(),
   airTemp: z.number().min(-100).max(100).optional(),
+  place: z
+    .string()
+    .regex(/^[\w .'-]{1,80}$/)
+    .optional(),
+  placeDistance: z.number().int().min(0).max(1_000_000).optional(),
   zones: z.array(percent.nullable()).length(LIVE_BODY_ZONES.length).optional(),
 });
 
