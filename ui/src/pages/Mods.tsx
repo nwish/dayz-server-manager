@@ -24,7 +24,7 @@ const LISTS: { kind: ModKind; title: string; icon: Icon }[] = [
 const describeProblem = (problem: OrderProblem) =>
   problem.kind === 'missing'
     ? `Requires Workshop item ${problem.id}, which is not in the list`
-    : `Loads before ${modTitle(problem.before)}, which it requires`;
+    : `Must load after ${modTitle(problem.before)}, which it requires`;
 
 const resolveMod = async (input: string) => (await api.resolveMod(input)).items;
 
