@@ -228,6 +228,8 @@ function ModList({ title, icon, mods, pending, updates, problems, onMove, onRemo
           })}
           {builtIn && (
             <li>
+              {/* No handle: the line holds the place of the drag handle column. */}
+              <span />
               <span className="position">{mods.length + 1}</span>
               <span className="mod-info">
                 <span className="mod-title ellipsis">Live data bridge</span>
