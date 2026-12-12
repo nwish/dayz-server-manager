@@ -2,10 +2,101 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import type { ConfigPackage } from '../shared/types.js';
+import type { ConfigPackage, Status } from '../shared/types.js';
 import { BUSY, liveSetUp } from './testing.js';
 
 describe('server actions', () => {
+  it('tells whether live player data is on only to those who may use the map', async () => {
+    const { call, cookie, store, signedIn } = await liveSetUp();
+    const mia = await signedIn('mia', 'moderator');
+    const liveFor = async (as: string) => {
+      const status = (await call('GET', '/api/status', undefined, as)).body as Status;
+      return status.live;
+    };
+    expect(await liveFor(cookie)).toBe('off');
+    const { instance, revisions } = store.loadExact();
+    store.saveInstance({ ...instance, liveData: { enabled: true } }, revisions.instance);
+    // The game is stopped: the admin waits for the mod; a moderator, who may be a player too, sees no sign of it.
+    expect(await liveFor(cookie)).toBe('waiting');
+    expect(await liveFor(mia)).toBe('off');
+  });
+
+  it('says when the game runs another build of the live data mod than the manager brings, and says it only to those who see live data', async () => {
+    const { call, cookie, store, dir, at, put, start, signedIn, status } = await liveSetUp();
+    const { instance, revisions } = store.loadExact();
+    store.saveInstance({ ...instance, liveData: { enabled: true } }, revisions.instance);
+    // The build this manager brings; the folder holds no mod, so the start installs none.
+    fs.mkdirSync(path.join(dir, 'no-bridge'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'no-bridge/version.txt'), 'bbbbbbbbbbbb\n');
+    await start();
+    const mia = await signedIn('mia', 'moderator');
+
+    let written = Date.now();
+    /** The mod writes its file: of this build, or of one that does not name its build */
+    const report = (build?: string) => {
+      put('profiles/DZMBridge/live.json', JSON.stringify({ version: 1, ...(build && { build }), players: [] }));
+      // Every write has its own time, so that one of the same size is read again.
+      written += 1000;
+      fs.utimesSync(at('profiles/DZMBridge/live.json'), new Date(written), new Date(written));
+    };
+
+    report('aaaaaaaaaaaa');
+    expect(await status()).toMatchObject({ live: 'receiving', liveOutdated: true });
+    const asModerator = (await call('GET', '/api/status', undefined, mia)).body as Status;
+    expect(asModerator.liveOutdated).toBe(false);
+    report('bbbbbbbbbbbb');
+    expect((await status()).liveOutdated).toBe(false);
+    // A mod from before builds were named is older than any.
+    report();
+    expect((await status()).liveOutdated).toBe(true);
+  });
+
+  it('hands the world block of the live data to everyone who sees the Overview, and to nobody while the mod does not report one', async () => {
+    const { call, cookie, store, at, put, start, signedIn, status } = await liveSetUp();
+    const { instance, revisions } = store.loadExact();
+    store.saveInstance({ ...instance, liveData: { enabled: true } }, revisions.instance);
+    await start();
+    const mia = await signedIn('mia', 'moderator');
+    expect((await status()).liveWorld).toBeNull();
+
+    const world = { fps: 38, year: 2026, month: 12, day: 11, hour: 14, minute: 5, night: 0, overcast: 62.5, windSpeed: 3.2, windHeading: 270 };
+    let written = Date.now();
+    const report = (withWorld: boolean) => {
+      put('profiles/DZMBridge/live.json', JSON.stringify({ version: 1, ...(withWorld && { world }), players: [] }));
+      written += 1000;
+      fs.utimesSync(at('profiles/DZMBridge/live.json'), new Date(written), new Date(written));
+    };
+
+    report(true);
+    expect((await status()).liveWorld).toEqual({ ...world, night: false });
+    // The weather and the frame rate are no secret of the players' places.
+    const asModerator = (await call('GET', '/api/status', undefined, mia)).body as Status;
+    expect(asModerator.liveWorld).toMatchObject({ fps: 38 });
+    expect(asModerator.live).toBe('off');
+
+    report(false);
+    expect((await status()).liveWorld).toBeNull();
+  });
+
+  it('shows the live file as the mod wrote it, only to those who may use the map, and not what a link in its place points to', async () => {
+    const { call, cookie, put, at, signedIn } = await liveSetUp();
+    const mia = await signedIn('mia', 'moderator');
+    expect((await call('GET', '/api/live/raw', undefined, cookie)).status).toBe(404);
+
+    put('profiles/DZMBridge/live.json', '{"version":1,"players":[]}');
+    expect((await call('GET', '/api/live/raw', undefined, cookie)).body).toEqual({ text: '{"version":1,"players":[]}', modifiedAt: expect.any(String) });
+    expect((await call('GET', '/api/live/raw', undefined, mia)).status).toBe(403);
+
+    fs.rmSync(at('profiles/DZMBridge/live.json'));
+    fs.writeFileSync(at('elsewhere.txt'), 'secret');
+    try {
+      fs.symlinkSync(at('elsewhere.txt'), at('profiles/DZMBridge/live.json'));
+    } catch {
+      return; // Windows without the right to make links
+    }
+    expect((await call('GET', '/api/live/raw', undefined, cookie)).status).toBe(404);
+  });
+
   it('starts, restarts and stops the game for whoever asks, each as one operation that shows in the status', async () => {
     const { call, cookie, runner, events, run, status, idle, holdUpdates, signedIn, backupList } = await liveSetUp();
     expect((await call('POST', '/api/server/explode', undefined, cookie)).status).toBe(400);

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { MAX_MESSAGE } from '../../../../src/shared/messages';
-import type { Player } from '../../../../src/shared/types';
+import type { LivePlayer, Player } from '../../../../src/shared/types';
 import { api } from '../../api';
 import { useAction } from '../../async';
 import { Button, Card, Empty, Loading } from '../../components';
@@ -9,13 +9,17 @@ import { formatWhen } from '../../format';
 import { OnlineIcon } from '../../icons';
 import { useRefreshStatus, useStatusOf } from '../../status';
 import { BanDialog } from './BanDialog';
+import { placeLabel } from './place';
+import { Stats } from './Stats';
 
 export function Online() {
-  const server = useStatusOf(({ status }) => status && { players: status.players, rcon: status.rconConnected, stopped: status.state === 'stopped' });
+  const server = useStatusOf(({ status }) => status && { players: status.players, rcon: status.rconConnected, stopped: status.state === 'stopped', live: status.live, outdated: status.liveOutdated });
   const { run, pending } = useAction();
   const prompt = usePrompt();
   const refresh = useRefreshStatus();
   const [banning, setBanning] = useState<Player>();
+  /** The player whose stats window is open, by GUID: the window follows the live status */
+  const [statsOf, setStatsOf] = useState<string>();
 
   // The GUID goes along: the server acts only if the slot still holds this player.
   const message = async ({ slot, guid, name }: Player) => {
@@ -29,6 +33,7 @@ export function Online() {
   };
 
   const players = server?.players ?? [];
+  const live = server?.live !== undefined && server.live !== 'off';
   return (
     <Card title="Online" icon={OnlineIcon} actions={players.length > 0 && <span className="hint">{players.length} online</span>}>
       {!server ? (
@@ -40,6 +45,9 @@ export function Online() {
       ) : (
         <>
           <Broadcast />
+          {server.live === 'waiting' && <p className="hint">Live data: waiting for the mod to report. It starts with the server.</p>}
+          {server.live === 'stale' && <p className="hint">Live data: the mod has stopped reporting.</p>}
+          {server.outdated && <p className="hint">Live data: the game runs an older version of the mod than this manager brings. Restart the server to get all details.</p>}
           <div className="table-scroll">
             <table>
               <thead>
@@ -47,6 +55,16 @@ export function Online() {
                   <th>Name</th>
                   <th className="num">Ping</th>
                   <th>Online since</th>
+                  {live && (
+                    <>
+                      <th className="num">Position</th>
+                      <th>Location</th>
+                      <th className="num">Speed</th>
+                      <th className="num">Health</th>
+                      <th className="num">Blood</th>
+                      <th className="num">Idle</th>
+                    </>
+                  )}
                   <th />
                 </tr>
               </thead>
@@ -58,7 +76,13 @@ export function Online() {
                     </td>
                     <td className="num">{player.ping} ms</td>
                     <td>{formatWhen(player.since)}</td>
+                    {live && <LiveCells live={player.live} stale={server.live === 'stale'} />}
                     <td className="actions">
+                      {player.live && server.live !== 'stale' && (
+                        <Button variant="ghost" onClick={() => setStatsOf(player.guid)}>
+                          Details
+                        </Button>
+                      )}
                       <Button variant="ghost" disabled={pending} onClick={() => void message(player)}>
                         Message
                       </Button>
@@ -77,7 +101,36 @@ export function Online() {
         </>
       )}
       {banning && <BanDialog player={banning} onClose={() => setBanning(undefined)} onBanned={() => void refresh()} />}
+      {statsOf && <Stats guid={statsOf} onClose={() => setStatsOf(undefined)} />}
     </Card>
+  );
+}
+
+/** What the bridge mod reports of a player; dashes while it has not or has stopped. */
+function LiveCells({ live, stale }: { live: LivePlayer | undefined; stale: boolean }) {
+  if (!live || stale) {
+    return (
+      <>
+        {[0, 1, 2, 3, 4, 5].map((cell) => (
+          <td key={cell} className={cell === 1 ? undefined : 'num'}>
+            -
+          </td>
+        ))}
+      </>
+    );
+  }
+  const place = placeLabel(live.details);
+  return (
+    <>
+      <td className="num">
+        {Math.round(live.x)} / {Math.round(live.z)}
+      </td>
+      <td title={place ? `${place.distance} away` : undefined}>{place?.label ?? '-'}</td>
+      <td className="num">{live.speed < 1 ? '-' : `${Math.round(live.speed)} km/h`}</td>
+      <td className="num">{Math.round(live.health)}%</td>
+      <td className="num">{Math.round(live.blood / 50)}%</td>
+      <td className="num">{live.details?.idle !== undefined && live.details.idle >= 60 ? `${Math.floor(live.details.idle / 60)} min` : '-'}</td>
+    </>
   );
 }
 

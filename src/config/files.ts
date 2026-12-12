@@ -3,7 +3,7 @@ import path from 'node:path';
 import { copyAtomic, isLeftover, writeAtomic } from '../atomic.js';
 import { HttpError } from '../errors.js';
 import { resolveInside, walk } from '../paths.js';
-import { isGameData, isNativeCode, isRuntimeFile, isWorldFolder, missionDir, MISSIONS, missionPath, PROFILES, STOCK_MISSIONS } from '../server/layout.js';
+import { isGameData, isLiveData, isNativeCode, isRuntimeFile, isWorldFolder, missionDir, MISSIONS, missionPath, PROFILES, STOCK_MISSIONS } from '../server/layout.js';
 import type { ConfigFile, FileChange, FileComparison, FileText } from '../shared/types.js';
 import { revisionOf } from './store.js';
 
@@ -50,7 +50,7 @@ const sameContent = (a: string, b: string) => fs.readFileSync(a).equals(fs.readF
 
 /** Runtime data (world state, logs, dumps), native code and leftovers of interrupted writes: never part of the configuration. */
 const isHidden = (relative: string) =>
-  isRuntimeFile(relative) || isLeftover(relative) || isNativeCode(relative) || relative.split('/').some(isWorldFolder);
+  isRuntimeFile(relative) || isLiveData(relative) || isLeftover(relative) || isNativeCode(relative) || relative.split('/').some(isWorldFolder);
 
 const isEditable = (file: string, size: number) =>
   TEXT_EXTENSIONS.has(path.extname(file).toLowerCase()) && size <= MAX_EDIT_BYTES;

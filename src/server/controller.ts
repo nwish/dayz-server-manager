@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import path from 'node:path';
 import { unattended } from '../actor.js';
 import type { ConfigStore } from '../config/store.js';
 import type { CrashReports } from '../crashes.js';
@@ -7,9 +8,11 @@ import type { RecordEvent } from '../events.js';
 import { pruneLogs } from '../logfiles.js';
 import type { LogBus } from '../logs.js';
 import type { PlayerTracker } from '../players/tracker.js';
+import { BRIDGE_MOD, bundledBuild, writeBridgeConfig } from '../live/bridge.js';
+import type { LiveData } from '../live/live.js';
 import { messageOf, plural } from '../shared/format.js';
 import { modTitle } from '../shared/mods.js';
-import type { ConfigCheck, EventData, Finding, ModRef, Progress, ServerState, Status } from '../shared/types.js';
+import type { ConfigCheck, EventData, Finding, LiveRaw, ModRef, Progress, ServerState, Status } from '../shared/types.js';
 import { steamProgress } from '../steam/progress.js';
 import type { SteamCmd } from '../steam/steamcmd.js';
 import { launchArgs, writeBattlEyeCfg, writeServerCfg } from './cfg.js';
@@ -106,6 +109,10 @@ interface ControllerOptions {
   tracker: PlayerTracker;
   /** Checks the config files the server is about to start with. */
   checkContent: () => Finding[];
+  /** What the bridge mod reports from inside the game */
+  live: LiveData;
+  /** The bridge mod as built with the manager, a folder with `mod.cpp` and `addons/` */
+  bridgeDir: string;
   /** Overrides the timings, for tests. */
   timing?: Partial<typeof TIMING>;
 }
@@ -193,6 +200,8 @@ export class ServerController implements Downtime {
   private readonly exitListeners: (() => void)[] = [];
   /** Failed starts in a row, for the backoff */
   private failedStarts = 0;
+  /** The build of the bridge mod this manager brings, read once: undefined until then, null when it brings none */
+  private bundled?: string | null;
   /** Times of crashes and failed unattended starts */
   private failures: number[] = [];
 
@@ -246,11 +255,18 @@ export class ServerController implements Downtime {
   /** Everything the Overview shows of the server. */
   status(): Omit<Status, 'name' | 'maxPlayers' | 'mission' | 'timeZone' | 'modules' | 'restart' | 'updates'> {
     const { state, startedAt, rconConnected, players } = this.runStatus();
+    const live = this.options.live.read(this.options.store.load().instance.liveData.enabled, startedAt);
     return {
       state,
       startedAt,
       rconConnected,
-      players,
+      players: players.map((player) => {
+        const reported = live.players.get(player.guid);
+        return reported ? { ...player, live: reported } : player;
+      }),
+      live: live.state,
+      liveOutdated: live.state === 'receiving' && this.bundledMod() !== null && live.build !== this.bundledMod(),
+      liveWorld: live.state === 'receiving' ? live.world : null,
       operation: this.operation?.text ?? null,
       progress: this.operation?.progress ?? null,
       busy: this.isBusy,
@@ -541,8 +557,15 @@ export class ServerController implements Downtime {
     this.setOperation('Applying config');
     // What this start brings to the server, told before the mirroring: after it every mirror is
     // current, so a retry of this start finds nothing to record again. Current mirrors stay as they are.
-    const mirrors = allMods.map((mod) => mirrorOf(mod, steam.modDir(mod.id), serverDir));
-    const folders = installMods(allMods, (id) => steam.modDir(id), serverDir, mirrors);
+    const bridge = this.bridgeMods(instance.liveData.enabled);
+    const installing = [...allMods, ...bridge];
+    const sourceOf = (id: string) => (id === BRIDGE_MOD.id ? this.options.bridgeDir : steam.modDir(id));
+    const mirrors = installing.map((mod) => mirrorOf(mod, sourceOf(mod.id), serverDir));
+    const folders = installMods(installing, sourceOf, serverDir, mirrors);
+    if (bridge.length > 0) {
+      if (!writeBridgeConfig(serverDir)) this.log('Live data: profiles/DZMBridge is not a real folder, so the mod has no config and stays off');
+      if (mirrors.at(-1) !== 'current') this.options.record('updated', 'Live data mod installed');
+    }
     for (const [mirror, done] of [['missing', 'installed'], ['outdated', 'updated']] as const) {
       const mods = allMods.filter((_, index) => mirrors[index] === mirror);
       if (mods.length === 0) continue;
@@ -563,6 +586,30 @@ export class ServerController implements Downtime {
     this.failedStarts = 0;
     // The exit of a server that died at once can arrive before the answer to the start.
     if (this.lastExit?.startedAt === this.run!.startedAt) this.onExit(this.lastExit);
+  }
+
+  /**
+   * The bridge mod when live data is on and this build brings it. A build without it (the manager
+   * run from sources before `npm run build`) starts the game without it and says so.
+   */
+  private bridgeMods(enabled: boolean): ModRef[] {
+    if (!enabled) return [];
+    if (!fs.existsSync(path.join(this.options.bridgeDir, 'mod.cpp'))) {
+      this.log('Live data is on, but this build of the manager has no bridge mod; starting without it');
+      return [];
+    }
+    return [BRIDGE_MOD];
+  }
+
+  /** The live file as the mod wrote it, null when there is none to read. */
+  liveRaw(): LiveRaw | null {
+    return this.options.live.raw();
+  }
+
+  /** The build of the bridge mod this manager brings. It does not change while the manager runs. */
+  private bundledMod(): string | null {
+    if (this.bundled === undefined) this.bundled = bundledBuild(this.options.bridgeDir);
+    return this.bundled;
   }
 
   /**

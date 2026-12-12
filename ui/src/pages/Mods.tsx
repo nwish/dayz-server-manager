@@ -42,6 +42,7 @@ function reordered(mods: ModRef[], id: string, targetId: string): ModRef[] {
 export function Mods() {
   const { config, saveContent } = useConfig();
   const modUpdates = useStatusOf(({ status }) => status?.updates.mods);
+  const liveOutdated = useStatusOf(({ status }) => status?.liveOutdated ?? false);
   const { run, pending } = useAction();
   const notify = useNotify();
   const confirm = useConfirm();
@@ -88,6 +89,8 @@ export function Mods() {
             mods={content[kind]}
             pending={pending}
             updates={updates}
+            builtIn={kind === 'serverMods' && config.instance.liveData.enabled}
+            builtInOutdated={liveOutdated}
             problems={problems.slice(offset, offset + content[kind].length)}
             onMove={(mod, target) => void move(kind, mod, target)}
             onRemove={(mod) => void remove(kind, mod)}
@@ -113,9 +116,13 @@ interface ModListProps {
   onMove: (mod: ModRef, target: ModRef) => void;
   onRemove: (mod: ModRef) => void;
   onAdd: (input: string) => Promise<boolean>;
+  /** The manager's own live data mod follows the mods, loaded as a server mod; it is set under Config → Live data */
+  builtIn: boolean;
+  /** The game runs an older build of it: the next start updates it */
+  builtInOutdated: boolean;
 }
 
-function ModList({ title, icon, mods, pending, updates, problems, onMove, onRemove, onAdd }: ModListProps) {
+function ModList({ title, icon, mods, pending, updates, problems, onMove, onRemove, onAdd, builtIn, builtInOutdated }: ModListProps) {
   const [input, setInput] = useState('');
   /** The mod being dragged and the one it is over */
   const [drag, setDrag] = useState<{ mod: ModRef; over: string } | null>(null);
@@ -162,8 +169,8 @@ function ModList({ title, icon, mods, pending, updates, problems, onMove, onRemo
   const from = drag ? mods.findIndex((mod) => mod.id === drag.mod.id) : -1;
 
   return (
-    <Card title={title} icon={icon} actions={mods.length > 0 && <span className="hint">{mods.length}</span>}>
-      {mods.length === 0 ? (
+    <Card title={title} icon={icon} actions={mods.length + Number(builtIn) > 0 && <span className="hint">{mods.length + Number(builtIn)}</span>}>
+      {mods.length === 0 && !builtIn ? (
         <Empty>No mods</Empty>
       ) : (
         <ol className="mod-list divided bare-list">
@@ -219,6 +226,21 @@ function ModList({ title, icon, mods, pending, updates, problems, onMove, onRemo
               </li>
             );
           })}
+          {builtIn && (
+            <li>
+              <span className="position">{mods.length + 1}</span>
+              <span className="mod-info">
+                <span className="mod-title ellipsis">Live data bridge</span>
+                <span className="mod-folder mono ellipsis">@dzmbridge</span>
+                <Badge tone="muted">Built in</Badge>
+                {builtInOutdated && <Badge tone="warn">Restart to update</Badge>}
+              </span>
+              <span />
+              <a className="link mod-id" href="#/config/live-data">
+                Settings
+              </a>
+            </li>
+          )}
         </ol>
       )}
       <form className="row card-foot" onSubmit={submit}>

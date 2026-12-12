@@ -6,6 +6,7 @@ import { PerformanceCard } from './overview/Performance';
 import { RestartCard } from './overview/Restart';
 import { ServerCard } from './overview/Server';
 import { UpdatesCard } from './overview/Updates';
+import { WorldCard } from './overview/World';
 import './Overview.css';
 
 /** Each card reads the part of the status it shows, so a change re-renders only that card. */
@@ -40,6 +41,7 @@ export function Overview() {
         <RestartCard />
         <UpdatesCard />
       </div>
+      <WorldCard />
       <PerformanceCard />
       <ActivityCard checkKey={summary.checkKey} />
     </div>

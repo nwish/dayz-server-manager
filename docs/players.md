@@ -10,6 +10,24 @@ BattlEye's messages about joins and leaves. A player counts as online once Battl
 GUID, verified or not. Kick, ban and a message to one player first check that the slot still holds
 that player, since slots are reused.
 
+### Live data
+
+With **Live data** on (Config → Live data), the table also shows each player's position (world
+metres, east / north), speed, health and blood, as the bridge mod inside the game reports them
+about every second. Until the mod reports, or when it stops, the cells show a dash and a note says
+why. **Details** on a row opens a window with the rest of what the mod reports, kept current while
+it is open: water, energy and stamina as bars, body heat, open wounds, broken legs, unconsciousness,
+toxicity, illnesses (cholera, influenza, common cold, salmonella, pneumonia, poisoning, fever, an
+infected wound and a few more) and whether the player stands in a contaminated area. It also shows
+the nearest named place of the map (also a **Location** column in the table: the name within half a
+kilometre, "near" it up to two and a half), the item in the hands with its condition (for a weapon: rounds, whether one is chambered, and what
+is mounted on it), the damaged body zones, the direction the player faces, altitude, stance and
+pace, the air temperature, whether the player is wet or under a roof, and how long the player has
+stood still. The **Idle** column of the table shows that last one from a minute on, which tells an
+AFK player at a glance. A mod in the game older than the
+manager reports none of these, and the window says so. Only Admins and Owners see it: it shows where everybody is, and a Moderator may be a player
+too. See [Live data](server.md#live-data).
+
 ## Chat
 
 What players wrote in game, read from the admin log of each run (`profiles/*.ADM`); one of the two
@@ -35,7 +53,10 @@ exceptions to the rule that the manager does not analyse game logs, see
 
 Every player seen joining or leaving, by BattlEye GUID, with the current name and up to 10 earlier
 ones, and when they were last seen; the newest 5000 players are kept in `players.json`. A known player can be banned
-while offline.
+while offline. Each player also has the number of sessions and the time connected, counted from
+join to leave (time in the lobby included). A session that is still going counts up to now, and
+one that goes on while the manager restarts carries over. The columns sort the list, the greatest
+first, over all known players, not only those shown.
 
 ## Bans
 

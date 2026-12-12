@@ -26,6 +26,7 @@ import { Metrics } from '../metrics.js';
 import { AccessLists } from '../players/access.js';
 import { Announcer } from '../players/announcer.js';
 import { Bans } from '../players/bans.js';
+import { LiveData } from '../live/live.js';
 import { KnownPlayers } from '../players/known.js';
 import { PlayerTracker } from '../players/tracker.js';
 import { ServerController } from '../server/controller.js';
@@ -125,7 +126,7 @@ function standInGame() {
     markRestartNeeded: () => server.restartNotes++,
     configCheck: () => ({ state: 'not-installed' }),
     /** RCon as the player routes see it: connected */
-    status: () => ({ state: 'running' as const, rconConnected: true }),
+    runStatus: () => ({ state: 'running' as const, rconConnected: true }),
     /** Answers `players` with one player in slot 0, `bans` with one ban of each kind */
     command: async (command: string) => {
       rcon.push(command);
@@ -188,6 +189,8 @@ function runnerGame({ dir, serverDir, store, accounts, logs, eventLog, backups, 
     record: eventLog.record,
     tracker: new PlayerTracker(),
     checkContent: () => [],
+    live: new LiveData(serverDir),
+    bridgeDir: path.join(dir, 'no-bridge'),
   });
   /** How far the coordinator's clock is ahead */
   let ahead = 0;

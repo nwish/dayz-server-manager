@@ -49,6 +49,11 @@ export interface InstanceConfig {
     /** Automatic backups to keep; manual and uploaded ones stay until deleted */
     keep: number;
   };
+  /** The bridge mod that reports live player data from inside the game */
+  liveData: {
+    /** The next start installs the mod and the manager reads what it writes */
+    enabled: boolean;
+  };
 }
 
 /** A Workshop mod of the content. */
@@ -285,6 +290,129 @@ export const SERVER_ACTIONS = ['start', 'stop', 'restart'] as const;
 export type ServerAction = (typeof SERVER_ACTIONS)[number];
 export type LogSource = 'manager' | 'steam' | 'server';
 
+/** What the bridge mod reports of a player online, as of the last look at its file. */
+export interface LivePlayer {
+  /** Steam64 ID */
+  steam64: string;
+  /** World metres, east */
+  x: number;
+  /** World metres, north */
+  z: number;
+  /** km/h */
+  speed: number;
+  health: number;
+  blood: number;
+  shock: number;
+  /** Needs and condition; absent when the mod in the game is an older one that does not report them */
+  details?: LiveDetails;
+}
+
+/** The illnesses and conditions the bridge mod reports, by the short names it writes. */
+export const LIVE_EFFECTS = [
+  'cholera',
+  'influenza',
+  'cold',
+  'salmonella',
+  'pneumonia',
+  'poisoning',
+  'hemolytic',
+  'brain',
+  'fever',
+  'burning',
+  'hungry',
+  'thirsty',
+  'brokenArms',
+  'infection',
+  'contaminated',
+] as const;
+export type LiveEffect = (typeof LIVE_EFFECTS)[number];
+
+/** The needs and condition of a player online, from the bridge mod. */
+export interface LiveDetails {
+  /** Percent of the range, 0 to 100 */
+  water: number;
+  energy: number;
+  stamina: number;
+  toxicity: number;
+  /** Heat comfort, -100 (freezing) to 100 (hot) */
+  heat: number;
+  /** Open wounds */
+  bleeding: number;
+  brokenLegs: boolean;
+  unconscious: boolean;
+  /** Class name of the item in the hands */
+  hands?: string;
+  effects: LiveEffect[];
+  // What follows is absent from a mod of an earlier version.
+  /** Condition of the item in the hands, percent */
+  handsHealth?: number;
+  /** Rounds in the chambers and magazines of a weapon in the hands; fired casings do not count */
+  ammo?: number;
+  chambered?: boolean;
+  /** Class names of what is mounted on a weapon in the hands */
+  mounted?: string[];
+  /** Compass bearing the player faces: 0 north, 90 east */
+  heading?: number;
+  /** Height above sea level in metres */
+  altitude?: number;
+  /** The game's stance number: 0 standing, 1 crouching, 2 prone, 3 to 5 the same with the weapon raised */
+  stance?: number;
+  /** The game's pace: 0 still, 1 walking, 2 running, 3 sprinting, 4 running crouched */
+  movement?: number;
+  swimming?: boolean;
+  inVehicle?: boolean;
+  /** Seconds since the player last moved or turned */
+  idle?: number;
+  indoors?: boolean;
+  wet?: boolean;
+  /** The air temperature the game works with, degrees Celsius */
+  airTemp?: number;
+  /** The nearest named place of the map, by the name of its class, and how far away it is in metres */
+  place?: string;
+  placeDistance?: number;
+  /** Health of the body zones as percent of each one's maximum, in the order of `LIVE_BODY_ZONES`; null for a zone the character does not have */
+  zones?: (number | null)[];
+}
+
+/** The body zones the mod reports, in the order of `LiveDetails.zones`. */
+export const LIVE_BODY_ZONES = ['Head', 'Torso', 'Left arm', 'Left hand', 'Right arm', 'Right hand', 'Left leg', 'Left foot', 'Right leg', 'Right foot'] as const;
+
+/** The live file as the mod last wrote it, for looking at it. */
+export interface LiveRaw {
+  text: string;
+  /** When the file was last written */
+  modifiedAt: string;
+}
+
+/** The server and the world it simulates, from the bridge mod. */
+export interface LiveWorld {
+  /** The game's frame rate: the server's tick rate, averaged over its last frames */
+  fps: number;
+  /** The game's date and time */
+  year: number;
+  month: number;
+  day: number;
+  hour: number;
+  minute: number;
+  night: boolean;
+  /** Weather as percent: 0 clear to 100 fully overcast, no rain, no fog, no snow */
+  overcast?: number;
+  fog?: number;
+  rain?: number;
+  snow?: number;
+  /** Metres per second */
+  windSpeed?: number;
+  /** The bearing the wind blows toward: 0 north, 90 east */
+  windHeading?: number;
+}
+
+/**
+ * Where the live data from the bridge mod stands: `off` while it is not enabled, `waiting` until
+ * the mod has written its file in this run, `receiving` while the file is current, `stale` when
+ * it has not been written for a while.
+ */
+export type LiveState = 'off' | 'waiting' | 'receiving' | 'stale';
+
 /** A player online, with the BattlEye GUID. */
 export interface Player {
   /** BattlEye's slot number; reused once the player leaves */
@@ -295,6 +423,8 @@ export interface Player {
   lobby: boolean;
   /** When the manager saw the player join, or first saw the player online */
   since: string;
+  /** From the bridge mod; absent without it or until the mod has reported the player */
+  live?: LivePlayer;
 }
 
 export interface LogEntry {
@@ -491,6 +621,11 @@ export interface Status {
   /** Something was changed while the server was up that only the next start applies */
   restartNeeded: boolean;
   players: Player[];
+  live: LiveState;
+  /** The game runs an older (or another) build of the live data mod than this manager brings: it is updated by the next start */
+  liveOutdated: boolean;
+  /** The server and the world it simulates, while the mod reports them; null otherwise */
+  liveWorld: LiveWorld | null;
   restart: RestartPlan | null;
   updates: UpdateState;
 }

@@ -25,7 +25,9 @@ The first release. Everything before it was pre-release development (0.1.0).
   with its title: Expansion's chat settings, Community Online Tools' admins and roles, and the
   settings of BaseBuildingPlus. A save changes only the values it names in the mod's own file and
   restarts a running server.
-- Players: online list, chat from the admin log, known players, kick, ban (BattlEye), whitelist and
+- Live data: an opt-in server mod, built with the manager and installed at the next start, reports
+  each player's position, speed, health and blood to Players → Online.
+- Players: online list, chat from the admin log, known players with sessions and time connected (sortable), kick, ban (BattlEye), whitelist and
   priority queue; welcome, recurring and direct in-game messages. Every action that stops the
   server names the players online first.
 - Data: world backups and restores by part, with uploads and downloads; wipes; config packages to

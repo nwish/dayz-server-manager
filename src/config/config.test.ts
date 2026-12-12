@@ -112,6 +112,7 @@ describe('ConfigStore', () => {
     };
     expect(read('mods: [{ id: "1", name: a }]\nserverMods: [{ id: "1", name: b }]')).toThrow('content.yaml is not valid: mods: Two mods have the Workshop id 1');
     expect(read('mods: [{ id: "1", name: a }, { id: "2", name: a }]')).toThrow('content.yaml is not valid: mods: Two mods have the folder name a');
+    expect(read('mods: [{ id: "1", name: dzmbridge }]')).toThrow('The folder name dzmbridge is reserved');
     expect(read('settings: { Hostname: x }')).toThrow('content.yaml is not valid: settings: Hostname is written by the manager');
     expect(read('settings: { motd: a, MOTD: b }')).toThrow('content.yaml is not valid: settings: MOTD is set twice');
     expect(read('settings: { motd: ["a\\nb"] }')).toThrow('content.yaml is not valid: settings: motd: line breaks are not allowed');
