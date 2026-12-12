@@ -200,19 +200,19 @@ function ModList({ title, icon, mods, pending, updates, problems, onMove, onRemo
                   <span className="mod-title ellipsis" title={modTitle(mod)}>
                     {modTitle(mod)}
                   </span>
-                  <span className="mod-folder mono ellipsis">@{mod.name}</span>
                   {update && <ModUpdateBadge update={update} />}
                   {issues.length > 0 && <Badge tone="warn">Load order</Badge>}
-                  {(update?.installedAt || issues.length > 0) && (
-                    <Help topic={modTitle(mod)}>
-                      {update?.installedAt && <span className="help-line">Version of {formatDate(update.installedAt)}</span>}
-                      {issues.map((issue) => (
-                        <span key={issue} className="help-line">
-                          {issue}
-                        </span>
-                      ))}
-                    </Help>
-                  )}
+                  <Help topic={modTitle(mod)}>
+                    <span className="help-line">
+                      Folder <span className="mono">@{mod.name}</span>
+                    </span>
+                    {update?.installedAt && <span className="help-line">Version of {formatDate(update.installedAt)}</span>}
+                    {issues.map((issue) => (
+                      <span key={issue} className="help-line">
+                        {issue}
+                      </span>
+                    ))}
+                  </Help>
                 </span>
                 <a className="link mod-id" href={workshopUrl(mod.id)} target="_blank" rel="noreferrer" title="Open in the Steam Workshop">
                   {mod.id}

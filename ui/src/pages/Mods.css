@@ -54,11 +54,6 @@
   flex: 0 1 auto;
 }
 
-.mod-folder {
-  flex: 0 2 auto;
-  color: var(--muted);
-}
-
 .mod-id {
   color: var(--muted);
   font-size: var(--fs-label);
