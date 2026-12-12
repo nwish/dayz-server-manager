@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type DragEvent, type FormEvent, type KeyboardEvent } from 'react';
 import { modTitle, orderProblems, type OrderProblem } from '../../../src/shared/mods';
 import type { ContentConfig, ModRef, ModUpdate } from '../../../src/shared/types';
 import { api } from '../api';
@@ -6,7 +6,7 @@ import { useAction, useNotify } from '../async';
 import { Badge, Button, Card, Empty, Help, IconButton } from '../components';
 import { useConfirm } from '../dialog';
 import { formatDate } from '../format';
-import { ArrowDownIcon, ArrowUpIcon, ExternalIcon, ModsIcon, PlusIcon, ServerIcon, type Icon } from '../icons';
+import { ExternalIcon, GripIcon, ModsIcon, PlusIcon, ServerIcon, type Icon } from '../icons';
 import { ConfigLoading, useConfig } from '../session';
 import { useStatusOf } from '../status';
 import { ModUpdateBadge } from './mods/ModUpdateBadge';
@@ -28,13 +28,14 @@ const describeProblem = (problem: OrderProblem) =>
 
 const resolveMod = async (input: string) => (await api.resolveMod(input)).items;
 
-/** The list with the mod moved by `offset` places; as it is when the mod is not there or at that end. */
-function moved(mods: ModRef[], id: string, offset: number): ModRef[] {
-  const index = mods.findIndex((mod) => mod.id === id);
-  const target = index + offset;
-  if (index < 0 || target < 0 || target >= mods.length) return mods;
+/** The list with the mod taken out and put at the place of the target; as it is when either is not there. */
+function reordered(mods: ModRef[], id: string, targetId: string): ModRef[] {
+  const from = mods.findIndex((mod) => mod.id === id);
+  const to = mods.findIndex((mod) => mod.id === targetId);
+  if (from < 0 || to < 0 || from === to) return mods;
   const next = [...mods];
-  [next[index], next[target]] = [next[target]!, next[index]!];
+  const [mod] = next.splice(from, 1);
+  next.splice(to, 0, mod!);
   return next;
 }
 
@@ -55,7 +56,7 @@ export function Mods() {
   // Each change is made to the lists as saved, so a save refused as changed elsewhere is made again on the reloaded lists.
   const change = (update: (saved: ContentConfig) => ContentConfig) => saveContent(update, { retry: true });
 
-  const move = (kind: ModKind, mod: ModRef, offset: number) => run(() => change((saved) => ({ ...saved, [kind]: moved(saved[kind], mod.id, offset) })));
+  const move = (kind: ModKind, mod: ModRef, target: ModRef) => run(() => change((saved) => ({ ...saved, [kind]: reordered(saved[kind], mod.id, target.id) })));
 
   const add = (kind: ModKind, input: string) =>
     run(async () => {
@@ -88,7 +89,7 @@ export function Mods() {
             pending={pending}
             updates={updates}
             problems={problems.slice(offset, offset + content[kind].length)}
-            onMove={(mod, offset) => void move(kind, mod, offset)}
+            onMove={(mod, target) => void move(kind, mod, target)}
             onRemove={(mod) => void remove(kind, mod)}
             onAdd={(input) => add(kind, input)}
           />
@@ -108,19 +109,57 @@ interface ModListProps {
   updates: ReadonlyMap<string, ModUpdate>;
   /** The load order problems of each mod, by index */
   problems: string[][];
-  /** Moves the mod by `offset` places: -1 up, 1 down */
-  onMove: (mod: ModRef, offset: number) => void;
+  /** Moves the mod to the place of the target mod, which is in the same list */
+  onMove: (mod: ModRef, target: ModRef) => void;
   onRemove: (mod: ModRef) => void;
   onAdd: (input: string) => Promise<boolean>;
 }
 
 function ModList({ title, icon, mods, pending, updates, problems, onMove, onRemove, onAdd }: ModListProps) {
   const [input, setInput] = useState('');
+  /** The mod being dragged and the one it is over */
+  const [drag, setDrag] = useState<{ mod: ModRef; over: string } | null>(null);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (await onAdd(input.trim())) setInput('');
   };
+
+  const dragStart = (event: DragEvent<HTMLElement>, mod: ModRef) => {
+    // The handle starts the drag, the whole line is what is seen moving.
+    const line = event.currentTarget.closest('li');
+    if (line) event.dataTransfer.setDragImage(line, 0, line.clientHeight / 2);
+    event.dataTransfer.effectAllowed = 'move';
+    // Firefox starts no drag without data.
+    event.dataTransfer.setData('text/plain', mod.id);
+    setDrag({ mod, over: mod.id });
+  };
+
+  const dragOver = (event: DragEvent<HTMLElement>, mod: ModRef) => {
+    if (!drag) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'move';
+    if (drag.over !== mod.id) setDrag({ ...drag, over: mod.id });
+  };
+
+  const drop = (event: DragEvent<HTMLElement>, target: ModRef) => {
+    if (!drag) return;
+    event.preventDefault();
+    if (drag.mod.id !== target.id) onMove(drag.mod, target);
+    setDrag(null);
+  };
+
+  /** Arrow keys on the handle move the mod one place, for those who do not drag. */
+  const keyMove = (event: KeyboardEvent, index: number) => {
+    const step = event.key === 'ArrowUp' ? -1 : event.key === 'ArrowDown' ? 1 : 0;
+    const mod = mods[index];
+    const target = mods[index + step];
+    if (step === 0 || !mod) return;
+    event.preventDefault();
+    if (target && !pending) onMove(mod, target);
+  };
+
+  const from = drag ? mods.findIndex((mod) => mod.id === drag.mod.id) : -1;
 
   return (
     <Card title={title} icon={icon} actions={mods.length > 0 && <span className="hint">{mods.length}</span>}>
@@ -131,8 +170,24 @@ function ModList({ title, icon, mods, pending, updates, problems, onMove, onRemo
           {mods.map((mod, index) => {
             const update = updates.get(mod.id);
             const issues = problems[index] ?? [];
+            // The line shows where the mod goes: above when it comes from below, below when from above.
+            const edge = drag?.over === mod.id && from !== index ? (from > index ? 'drop-above' : 'drop-below') : undefined;
             return (
-              <li key={mod.id}>
+              <li
+                key={mod.id}
+                className={drag?.mod.id === mod.id ? 'dragging' : edge}
+                onDragOver={(event) => dragOver(event, mod)}
+                onDrop={(event) => drop(event, mod)}
+              >
+                <IconButton
+                  icon={GripIcon}
+                  label={`Move ${modTitle(mod)}: drag it, or use the up and down arrow keys`}
+                  disabled={pending}
+                  draggable={!pending}
+                  onDragStart={(event) => dragStart(event, mod)}
+                  onDragEnd={() => setDrag(null)}
+                  onKeyDown={(event) => keyMove(event, index)}
+                />
                 <span className="position">{index + 1}</span>
                 <span className="mod-info">
                   <span className="mod-title ellipsis" title={modTitle(mod)}>
@@ -157,13 +212,6 @@ function ModList({ title, icon, mods, pending, updates, problems, onMove, onRemo
                   <ExternalIcon />
                 </a>
                 <span className="row">
-                  <IconButton icon={ArrowUpIcon} label={`Move ${modTitle(mod)} up`} disabled={pending || index === 0} onClick={() => onMove(mod, -1)} />
-                  <IconButton
-                    icon={ArrowDownIcon}
-                    label={`Move ${modTitle(mod)} down`}
-                    disabled={pending || index === mods.length - 1}
-                    onClick={() => onMove(mod, 1)}
-                  />
                   <Button variant="ghost" disabled={pending} onClick={() => onRemove(mod)}>
                     Remove
                   </Button>
