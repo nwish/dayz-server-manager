@@ -6,7 +6,7 @@ import { useAction, useNotify } from '../async';
 import { Badge, Button, Card, Empty, Help, IconButton } from '../components';
 import { useConfirm } from '../dialog';
 import { formatDate } from '../format';
-import { ExternalIcon, GripIcon, ModsIcon, PlusIcon, ServerIcon, type Icon } from '../icons';
+import { ExternalIcon, GripIcon, ModsIcon, PlusIcon, ServerIcon, TrashIcon, type Icon } from '../icons';
 import { ConfigLoading, useConfig } from '../session';
 import { useStatusOf } from '../status';
 import { ModUpdateBadge } from './mods/ModUpdateBadge';
@@ -212,9 +212,7 @@ function ModList({ title, icon, mods, pending, updates, problems, onMove, onRemo
                   <ExternalIcon />
                 </a>
                 <span className="row">
-                  <Button variant="ghost" disabled={pending} onClick={() => onRemove(mod)}>
-                    Remove
-                  </Button>
+                  <IconButton variant="ghost-danger" icon={TrashIcon} label={`Remove ${modTitle(mod)}`} disabled={pending} onClick={() => onRemove(mod)} />
                 </span>
               </li>
             );
