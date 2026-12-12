@@ -231,9 +231,13 @@ function ModList({ title, icon, mods, pending, updates, problems, onMove, onRemo
               <span className="position">{mods.length + 1}</span>
               <span className="mod-info">
                 <span className="mod-title ellipsis">Live data bridge</span>
-                <span className="mod-folder mono ellipsis">@dzmbridge</span>
                 <Badge tone="muted">Built in</Badge>
                 {builtInOutdated && <Badge tone="warn">Restart to update</Badge>}
+                <Help topic="Live data bridge">
+                  <span className="help-line">
+                    Folder <span className="mono">@dzmbridge</span>
+                  </span>
+                </Help>
               </span>
               <span />
               <a className="link mod-id" href="#/config/live-data">
