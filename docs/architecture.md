@@ -58,7 +58,7 @@ and their scripts, can neither read nor change them:
 | `instance.yaml` | The instance settings, see [below](#instanceyaml). |
 | `content/content.yaml` | Mission, mods, server mods, `serverDZ.cfg` entries. |
 | `events.jsonl` | Event history, the newest 2000 events. |
-| `metrics.jsonl` | One sample a minute of players, CPU and memory, seven days. |
+| `metrics.jsonl` | One sample a minute of players, CPU and memory, and server FPS with live data on, seven days. |
 | `players.json` | [Known players](players.md#known-players). |
 | `crashes/` | [Crash reports](server.md#crash-reports), the newest 10. |
 | `packages/` | The package list: config packages created, exported and saved before an import. |
