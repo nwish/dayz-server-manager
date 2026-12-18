@@ -505,6 +505,8 @@ export interface MetricSample {
   cpu: number | null;
   /** Resident bytes */
   memory: number | null;
+  /** Frames a second, as the live data mod counts them; null while live data is off or not receiving */
+  fps: number | null;
 }
 
 /** Space on the data volume, in bytes. */
@@ -521,6 +523,8 @@ export interface Metrics {
   disk: DiskSpace;
   /** What the game may use: the server container's memory limit, else the machine's memory */
   memoryTotal: number | null;
+  /** Live data is on, so the samples carry the frames a second */
+  fpsTracked: boolean;
 }
 
 /** A Workshop item by id and title. */

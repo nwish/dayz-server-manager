@@ -283,6 +283,13 @@ export class ServerController implements Downtime {
     };
   }
 
+  /** Whether live data is on, and the game's frames a second while the mod reports them. */
+  liveFps(): { enabled: boolean; value: number | null } {
+    const { enabled } = this.options.store.load().instance.liveData;
+    const live = this.options.live.read(enabled, this.run?.startedAt ?? null);
+    return { enabled, value: live.state === 'receiving' ? (live.world?.fps ?? null) : null };
+  }
+
   /** The config check of the files as they are now, once they are at rest. */
   configCheck(): ConfigCheck {
     if (!this.installed) return { state: 'not-installed' };

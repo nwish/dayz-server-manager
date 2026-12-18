@@ -46,6 +46,8 @@ export interface MetricsOptions {
   runner: Pick<Runner, 'stats'>;
   /** Players online, null while unknown: the server is down or RCon is not connected */
   players: () => number | null;
+  /** Whether live data is on, and the game's frames a second while the mod reports them */
+  liveFps: () => { enabled: boolean; value: number | null };
   record: RecordEvent;
   log: (text: string) => void;
   /** For tests */
@@ -56,8 +58,9 @@ export interface MetricsOptions {
 
 /**
  * The server's load over time: one sample a minute of the players, the game's CPU load and its
- * memory, kept for seven days in a JSON lines file. Also watches the free space of the data volume
- * and records one `disk-low` event each time it runs low.
+ * memory, and with live data on its frames a second, kept for seven days in a JSON lines file.
+ * Also watches the free space of the data volume and records one `disk-low` event each time it
+ * runs low.
  */
 export class Metrics {
   private samples: MetricSample[];
@@ -95,6 +98,7 @@ export class Metrics {
       players: this.options.players(),
       cpu: stats?.cpu ?? null,
       memory: stats?.memory ?? null,
+      fps: this.options.liveFps().value,
     };
     const since = now - KEEP_MS;
     this.samples = [...this.samples.filter((kept) => Date.parse(kept.at) >= since), sample];
@@ -109,7 +113,7 @@ export class Metrics {
     }
   }
 
-  /** The range in buckets, oldest first: players at their highest, CPU and memory on average, null where nothing was measured. */
+  /** The range in buckets, oldest first: players at their highest, CPU, memory and frames a second on average, null where nothing was measured. */
   query(range: MetricRange): MetricsView {
     const { ms, buckets } = RANGES[range];
     const size = ms / buckets;
@@ -126,9 +130,12 @@ export class Metrics {
         players: maximum(group.map((sample) => sample.players)),
         cpu: average(group.map((sample) => sample.cpu), 1),
         memory: average(group.map((sample) => sample.memory), 0),
+        // Samples of before live data was tracked have none.
+        fps: average(group.map((sample) => sample.fps ?? null), 0),
       })),
       disk: this.disk(),
       memoryTotal: this.memoryTotal,
+      fpsTracked: this.options.liveFps().enabled,
     };
   }
 
