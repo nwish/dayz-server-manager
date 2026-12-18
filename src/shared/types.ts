@@ -620,6 +620,8 @@ export interface Status {
   lastError: string | null;
   /** Something was changed while the server was up that only the next start applies */
   restartNeeded: boolean;
+  /** The mod lists the running server started with; null while it is down */
+  startedMods: Pick<ContentConfig, 'mods' | 'serverMods'> | null;
   players: Player[];
   live: LiveState;
   /** The game runs an older (or another) build of the live data mod than this manager brings: it is updated by the next start */
