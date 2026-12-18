@@ -39,7 +39,7 @@ your admins can look after the server without touching the machine.
 | 📝 **Config** | Edit the mission and `profiles/` files in the browser, economy files per mod, settings pages for popular mods, a config check that finds mistakes before players do. |
 | 👥 **Players** | Who is online, chat, kick, ban, whitelist, priority queue, welcome and scheduled messages. |
 | 💾 **Backups** | World backups and restores, uploads and downloads, wipes, config packages with a preview of every change. |
-| 📈 **Monitoring** | Live log, log files, CPU, memory and player charts, an activity history, Discord and webhook notifications with a kill feed. |
+| 📈 **Monitoring** | Live log, log files, CPU, memory, player and (with live data) FPS charts, an activity history, Discord and webhook notifications with a kill feed. |
 
 ![The Mods page: Workshop mods in load order with their IDs](docs/images/mods.png)
 
