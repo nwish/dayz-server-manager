@@ -279,6 +279,7 @@ export class ServerController implements Downtime {
       unresponsiveSince: this.run?.unresponsiveSince ?? null,
       lastError: this.lastError,
       restartNeeded: this.restartNeeded || this.modsChanged(),
+      startedMods: this.run || this.isBusy ? (this.startedMods ?? null) : null,
     };
   }
 
