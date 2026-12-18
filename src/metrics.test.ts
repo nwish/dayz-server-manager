@@ -16,6 +16,7 @@ function setup(file = tempFile('metrics.jsonl')) {
     now: T0,
     stats: { cpu: 50, memory: 2 * GB, memoryTotal: 16 * GB } as RunnerStats | null,
     players: 3 as number | null,
+    fps: { enabled: true, value: 40 as number | null },
     space: { free: 50 * GB, total: 100 * GB },
   };
   const events: string[] = [];
@@ -24,6 +25,7 @@ function setup(file = tempFile('metrics.jsonl')) {
     dataDir: path.dirname(file),
     runner: { stats: async () => (state.stats ? state.stats : Promise.reject(new Error('unreachable'))) },
     players: () => state.players,
+    liveFps: () => state.fps,
     record: (type, text) => events.push(`${type}: ${text}`),
     log: () => {},
     now: () => state.now,
@@ -51,8 +53,8 @@ describe('Metrics', () => {
 
     const view = metrics.query('1h');
     expect(view.samples).toHaveLength(60);
-    expect(view.samples.at(-1)).toEqual({ at: new Date(T0 + 39 * MINUTE).toISOString(), players: null, cpu: null, memory: null });
-    expect(view.samples.at(-11)).toEqual({ at: new Date(T0 + 29 * MINUTE).toISOString(), players: 3, cpu: 50, memory: 2 * GB });
+    expect(view.samples.at(-1)).toEqual({ at: new Date(T0 + 39 * MINUTE).toISOString(), players: null, cpu: null, memory: null, fps: 40 });
+    expect(view.samples.at(-11)).toEqual({ at: new Date(T0 + 29 * MINUTE).toISOString(), players: 3, cpu: 50, memory: 2 * GB, fps: 40 });
     // Before the first sample there is nothing.
     expect(view.samples[0]).toMatchObject({ players: null, cpu: null });
     expect(view).toMatchObject({ memoryTotal: 16 * GB, disk: { free: 50 * GB, total: 100 * GB, low: false } });
@@ -70,8 +72,22 @@ describe('Metrics', () => {
     const day = metrics.query('24h');
     expect(day.samples).toHaveLength(288);
     // Buckets of five minutes: all five samples share the last one.
-    expect(day.samples.at(-1)).toEqual({ at: new Date(T0).toISOString(), players: 5, cpu: 30, memory: GB });
+    expect(day.samples.at(-1)).toEqual({ at: new Date(T0).toISOString(), players: 5, cpu: 30, memory: GB, fps: 40 });
     expect(metrics.query('7d').samples).toHaveLength(288);
+  });
+
+  it('tracks the frames a second only while live data is on and reports them, and has none without the mod', async () => {
+    const { metrics, state } = setup();
+    await run(metrics, state, 2);
+    state.fps = { enabled: true, value: null };
+    await run(metrics, state, 2);
+    state.now -= MINUTE;
+    const on = metrics.query('1h');
+    expect(on.fpsTracked).toBe(true);
+    expect(on.samples.slice(-4).map((sample) => sample.fps)).toEqual([40, 40, null, null]);
+
+    state.fps = { enabled: false, value: null };
+    expect(metrics.query('1h').fpsTracked).toBe(false);
   });
 
   it('keeps seven days in its file and drops older samples from it', async () => {
