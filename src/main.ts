@@ -121,6 +121,7 @@ const metrics = new Metrics({
   dataDir: env.dataDir,
   runner,
   players: () => controller.runStatus().playersOnline,
+  liveFps: () => controller.liveFps(),
   record: events.record,
   log: logManager,
 });

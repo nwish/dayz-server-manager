@@ -27,8 +27,9 @@ function niceCeiling(value: number): number {
 }
 
 /**
- * Players, CPU load and memory of the game over the chosen range, and the used space of the data
- * volume. Loads its own data, every minute while the page is visible.
+ * Players, CPU load and memory of the game over the chosen range, its frames a second when live
+ * data is on, and the used space of the data volume. Loads its own data, every minute while the
+ * page is visible.
  */
 export function PerformanceCard() {
   const [range, setRange] = useState<MetricRange>('1h');
@@ -51,7 +52,7 @@ export function PerformanceCard() {
       }
     >
       <Loaded state={metrics}>
-        {({ samples, memoryTotal, disk }) => {
+        {({ samples, memoryTotal, disk, fpsTracked }) => {
           const series = (pick: (sample: MetricSample) => number | null) => samples.map((sample) => ({ at: sample.at, value: pick(sample) }));
           const highest = (pick: (sample: MetricSample) => number | null) => Math.max(0, ...samples.map((sample) => pick(sample) ?? 0));
           return (
@@ -79,6 +80,16 @@ export function PerformanceCard() {
                   formatValue={formatBytes}
                   formatTime={formatPoint}
                 />
+                {fpsTracked && (
+                  <Chart
+                    label="FPS"
+                    points={series((sample) => sample.fps)}
+                    // The game's frames a second; at least 60, so a server that holds its rate shows near the top.
+                    max={niceCeiling(Math.max(60, highest((sample) => sample.fps)))}
+                    formatValue={(value) => `${Math.round(value)} fps`}
+                    formatTime={formatPoint}
+                  />
+                )}
               </div>
               <DiskMeter disk={disk} />
             </>
