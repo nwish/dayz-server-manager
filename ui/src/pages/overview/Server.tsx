@@ -1,7 +1,6 @@
 import { formatDuration } from '../../../../src/shared/format';
 import { useNow } from '../../async';
 import { Card } from '../../components';
-import { ServerIcon } from '../../icons';
 import { OperationProgress, ServerStatus } from '../../ServerStatus';
 import { useCan } from '../../session';
 import { useReachable, useStatus } from '../../status';
@@ -14,7 +13,8 @@ export function ServerCard() {
   const operation = reachable && status?.runnerConnected ? status.operation : null;
 
   return (
-    <Card title="Server" icon={ServerIcon}>
+    <Card className="server-summary" title={status?.name || 'Server'}>
+      <div className="landscape" aria-hidden="true" />
       <dl className="facts">
         <div>
           <dt>State</dt>

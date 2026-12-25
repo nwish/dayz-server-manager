@@ -5,7 +5,7 @@ import type { SetupInfo } from '../../src/shared/types';
 import { api, ApiError, needsGuardCode } from './api';
 import { useAction, useLoad } from './async';
 import { Banner, Button, Check, Field, LoadingCard, ProgressBar } from './components';
-import { CheckIcon, StartIcon, TransferIcon } from './icons';
+import { BeansIcon, CheckIcon, StartIcon, TransferIcon } from './icons';
 import { ApiKeyHelp, SteamAccountHelp } from './pages/config/Accounts';
 import './Setup.css';
 
@@ -82,7 +82,8 @@ export function Setup({ askOwner, onDone }: SetupProps) {
   const { data: info, error, reload } = useLoad(api.setupInfo);
   return (
     <div className="setup">
-      <h1>DayZ Server Manager</h1>
+      <div className="landscape" aria-hidden="true" />
+      <h1><BeansIcon /> DayZ Server Manager</h1>
       {info ? <Wizard info={info} askOwner={askOwner} onDone={onDone} /> : <LoadingCard error={error} onRetry={() => void reload()} />}
     </div>
   );

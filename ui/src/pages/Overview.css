@@ -1,5 +1,90 @@
 /* The cards of the Overview. */
 
+.server-summary {
+  position: relative;
+  isolation: isolate;
+  justify-content: center;
+  gap: var(--space-5);
+  min-height: 172px;
+  padding: var(--space-5) 40% var(--space-5) var(--space-5);
+  background: var(--rail);
+}
+
+.server-summary .landscape {
+  position: absolute;
+  inset: 0 0 0 auto;
+  z-index: -1;
+  width: min(60%, 620px);
+  background-position: right 46%;
+  mask-image: linear-gradient(to right, transparent, rgb(0 0 0 / 14%) 33%, #000 68%);
+  border-radius: inherit;
+}
+
+.server-summary h2 {
+  font-size: clamp(26px, 2.2vw, 34px);
+  text-transform: none;
+  letter-spacing: 0.01em;
+}
+
+.server-summary .facts {
+  grid-template-columns: 1.25fr 0.85fr 0.65fr minmax(196px, 1.65fr);
+  font-variant-numeric: tabular-nums;
+}
+
+.server-summary .facts dt {
+  margin-bottom: var(--space-1);
+}
+
+.server-summary .server-status {
+  max-width: 100%;
+}
+
+.server-summary .server-status-detail {
+  white-space: normal;
+}
+
+.maintenance {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr));
+  gap: var(--space-4);
+}
+
+@media (max-width: 1180px) {
+  .server-summary .facts {
+    grid-template-columns: minmax(0, 1fr) minmax(196px, 1fr);
+  }
+}
+
+@media (max-width: 700px) {
+  .server-summary {
+    gap: var(--space-4);
+    padding: 110px var(--space-4) var(--space-4);
+  }
+
+  .server-summary .landscape {
+    width: 100%;
+    height: 150px;
+    mask-image: linear-gradient(#000 45%, transparent);
+  }
+}
+
+@media (max-width: 480px) {
+  .server-summary .facts {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+
+  .server-summary .facts > div {
+    display: grid;
+    grid-template-columns: 5em minmax(0, 1fr);
+    align-items: baseline;
+  }
+
+  .server-summary .facts dt {
+    margin: 0;
+  }
+}
+
 /* The event history by day. Each day is one grid whose rows share its columns, so the tags and
    sentences line up: clock time, tag of a fixed width, sentence, user. */
 .event-day {
@@ -57,6 +142,7 @@
 
 .countdown {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   gap: var(--space-2);
 }
@@ -142,7 +228,7 @@
 .meter-bar span {
   display: block;
   height: 100%;
-  background: var(--muted);
+  background: var(--accent);
 }
 
 .meter.low .meter-bar span {

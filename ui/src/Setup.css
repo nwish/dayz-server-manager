@@ -3,18 +3,22 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-5);
-  width: min(600px, calc(100vw - 2 * var(--space-4)));
+  width: min(640px, calc(100vw - 2 * var(--space-4)));
   margin: 8vh auto var(--space-6);
+  padding: clamp(16px, 4vw, 32px);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
 }
 
-/* One step of the wizard, with more air than a card of the app: it is all there is on the page. */
 .setup-card {
   gap: var(--space-4);
-  padding: var(--space-5);
+  padding: 0;
+  border: 0;
 }
 
 .setup-card h2 {
-  font-size: var(--fs-title);
+  font-size: 22px;
 }
 
 .setup-card h2 .hint {

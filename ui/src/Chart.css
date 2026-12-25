@@ -16,7 +16,8 @@
 
 .chart-value {
   font-size: var(--fs-figure);
-  font-weight: 600;
+  font-family: var(--display);
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
@@ -49,7 +50,7 @@
 
 .chart-area {
   fill: var(--accent);
-  opacity: 0.06;
+  opacity: 0.1;
 }
 
 .chart-cross {

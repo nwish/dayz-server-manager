@@ -78,13 +78,14 @@ export function ServerControls() {
                 },
               ]}
             />
-            <Button icon={StopIcon} disabled={locked} onClick={() => void act('stop', status)}>
+            <Button variant="danger" icon={StopIcon} disabled={locked} onClick={() => void act('stop', status)}>
               Stop
             </Button>
           </>
         ) : (
           <Button
             icon={StartIcon}
+            variant="primary"
             disabled={locked || status.state !== 'stopped' || (!status.installed && !status.steamConfigured)}
             onClick={() => void act('start', status)}
           >

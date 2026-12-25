@@ -104,8 +104,9 @@ export function App() {
   if (!user) {
     return (
       <div className="center">
+        <div className="landscape" aria-hidden="true" />
         <div className="card login">
-          <h1>DayZ Server Manager</h1>
+          <h1><BeansIcon /> DayZ Server Manager</h1>
           <LoginForm onLogin={() => void reload()} />
         </div>
       </div>
@@ -133,8 +134,9 @@ export function App() {
 function Unreachable({ onRetry }: { onRetry: () => void }) {
   return (
     <div className="center">
+      <div className="landscape" aria-hidden="true" />
       <div className="card login">
-        <h1>DayZ Server Manager</h1>
+        <h1><BeansIcon /> DayZ Server Manager</h1>
         <Banner kind="error">The manager does not answer. Trying again …</Banner>
         <Button onClick={onRetry}>Retry now</Button>
       </div>
@@ -234,11 +236,8 @@ function ShellLayout({ version, onSignOut, onSignedOut }: { version: string; onS
       <div className="brand">
         <div className="brand-mark">
           <BeansIcon />
-          <strong>
-            DayZ
-            <br />
-            Server Manager
-          </strong>
+          <strong>DayZ</strong>
+          <span>Server<br />Manager</span>
         </div>
         <span className="brand-server">{serverName ?? ' '}</span>
       </div>
@@ -256,6 +255,7 @@ function ShellLayout({ version, onSignOut, onSignedOut }: { version: string; onS
           </a>
         ))}
       </nav>
+      <div className="landscape" aria-hidden="true" />
       {narrow && <ServerControls />}
       <div className="sidebar-foot">
         <UserMenu onChangePassword={() => setChangingPassword(true)} onSignOut={onSignOut} onSignedOut={onSignedOut} />
@@ -280,7 +280,7 @@ function ShellLayout({ version, onSignOut, onSignedOut }: { version: string; onS
           {narrow && <MenuButton open={menuOpen} onOpen={() => setMenuOpen(true)} />}
         </header>
         <StatusAnnouncer />
-        <div className={`page ${page.full ? 'full' : ''}`}>
+        <div key={page.id} className={`page ${page.full ? 'full' : ''}`}>
           {/* A new route starts without the failure of the last one. */}
           <ErrorBoundary key={route.join('/')}>{allowed ? <PageContent page={page} /> : <NotAllowed />}</ErrorBoundary>
         </div>

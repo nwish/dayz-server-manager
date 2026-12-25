@@ -36,8 +36,8 @@ export function Overview() {
       {/* A stopped server shows its error in the status itself. */}
       {summary.lastError && summary.state !== 'stopped' && <Banner kind="error">{summary.lastError}</Banner>}
 
-      <div className="grid-3">
-        <ServerCard />
+      <ServerCard />
+      <div className="maintenance">
         <RestartCard />
         <UpdatesCard />
       </div>

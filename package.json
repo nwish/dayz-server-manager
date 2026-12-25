@@ -31,6 +31,7 @@
     "@codemirror/state": "^6.7.6",
     "@codemirror/theme-one-dark": "^6.1.3",
     "@codemirror/view": "^6.44.2",
+    "@fontsource/barlow-condensed": "^6.0.0",
     "@types/leaflet": "^1.9.23",
     "@types/node": "^24.19.4",
     "@types/react": "^19.3.3",
