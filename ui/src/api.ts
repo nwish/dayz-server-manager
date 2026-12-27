@@ -15,6 +15,7 @@ import type {
   ContentSave,
   EconomyOverview,
   EconomyPreview,
+  RefreshPreview,
   LootContent,
   LootOverview,
   LootSave,
@@ -231,6 +232,10 @@ export const api = {
   /** What a file would be when added into a mod's folder, or into misc for a mod id of null; changes nothing */
   previewEconomyFile: (modId: string | null, name: string, content: string) =>
     request<EconomyPreview>('POST', '/economy/preview', { modId, name, content }),
+  /** Replaces a loaded file with the current copy from the mod's Workshop download, by its path there */
+  refreshShippedFile: (modId: string, path: string) => request<EconomyOverview>('POST', '/economy/refresh', { modId, path }),
+  /** What refreshing a loaded file would do, entry by entry; writes nothing */
+  previewRefreshFile: (modId: string, path: string) => request<RefreshPreview>('POST', '/economy/refresh/preview', { modId, path }),
   removeEconomyFile: (folder: string, name: string) =>
     request('DELETE', `/economy/files?folder=${encodeURIComponent(folder)}&name=${encodeURIComponent(name)}`),
   /** Into a mod's folder, or into misc for a mod id of null; refused with 409 when a name is taken there */
