@@ -1,7 +1,7 @@
 import path from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import type { EconomyOverview } from '../shared/types.js';
+import type { EconomyOverview, RefreshPreview } from '../shared/types.js';
 import { allow } from './access.js';
 import { FILE_BODY, type Services } from './routes.js';
 
@@ -30,6 +30,21 @@ export function economyRoutes(app: FastifyInstance, { economy, controller, event
       const { folder } = economy.addFile(input.modId, input.name, input.content);
       record('changed', `Economy file added: ${folder}/${input.name}`);
     }
+    controller.markRestartNeeded();
+    return economy.overview();
+  });
+
+  /** What refreshing a loaded file would do, entry by entry. Writes nothing. */
+  app.post('/api/economy/refresh/preview', allow('config', FILE_BODY), async (request): Promise<RefreshPreview> => {
+    const { modId, path: file } = z.object({ modId: z.string().min(1), path: z.string().min(1) }).strict().parse(request.body);
+    return economy.previewRefresh(modId, file);
+  });
+
+  /** Replaces a loaded file in a mod's folder with the current copy from its Workshop download. The registration stays as it is. */
+  app.post('/api/economy/refresh', allow('config', FILE_BODY), async (request): Promise<EconomyOverview> => {
+    const { modId, path: file } = z.object({ modId: z.string().min(1), path: z.string().min(1) }).strict().parse(request.body);
+    const { title } = economy.refreshShipped(modId, file);
+    record('changed', `Economy file refreshed from ${title}: ${path.posix.basename(file)}`);
     controller.markRestartNeeded();
     return economy.overview();
   });

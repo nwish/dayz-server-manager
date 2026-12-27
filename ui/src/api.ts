@@ -14,6 +14,7 @@ import type {
   CotAdmins,
   ContentSave,
   EconomyOverview,
+  RefreshPreview,
   FileComparison,
   FileSaved,
   FileText,
@@ -209,6 +210,10 @@ export const api = {
     request<EconomyOverview>('POST', '/economy/files', { modId, name, content }),
   /** A file of the mod's Workshop download, by its path there */
   addShippedFile: (modId: string, path: string) => request<EconomyOverview>('POST', '/economy/files', { modId, path }),
+  /** Replaces a loaded file with the current copy from the mod's Workshop download, by its path there */
+  refreshShippedFile: (modId: string, path: string) => request<EconomyOverview>('POST', '/economy/refresh', { modId, path }),
+  /** What refreshing a loaded file would do, entry by entry; writes nothing */
+  previewRefreshFile: (modId: string, path: string) => request<RefreshPreview>('POST', '/economy/refresh/preview', { modId, path }),
   removeEconomyFile: (folder: string, name: string) =>
     request('DELETE', `/economy/files?folder=${encodeURIComponent(folder)}&name=${encodeURIComponent(name)}`),
   /** Into a mod's folder, or into misc for a mod id of null; refused with 409 when a name is taken there */

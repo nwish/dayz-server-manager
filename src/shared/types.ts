@@ -712,6 +712,28 @@ export type ShippedFile = {
   | { mergeInto: string }
 );
 
+/** What refreshing a loaded economy file would do to one entry. */
+export interface MergeChange {
+  name: string;
+  /** 'update' takes the download's version; 'keep' leaves the loaded one; 'add' and 'remove' only exist on one side */
+  action: 'update' | 'keep' | 'add' | 'remove';
+  /** Both sides changed the entry from the baseline, so the loaded version wins */
+  conflict?: boolean;
+}
+
+/** What a refresh of a loaded economy file would do, entry by entry. */
+export interface RefreshPreview {
+  name: string;
+  /** Whether a snapshot of the shipped file as first loaded exists to tell edits apart */
+  hasBaseline: boolean;
+  updated: number;
+  kept: number;
+  added: number;
+  removed: number;
+  conflicts: number;
+  changes: MergeChange[];
+}
+
 /** An extra economy file registered in cfgeconomycore.xml. */
 export interface EconomyFile {
   name: string;

@@ -257,6 +257,76 @@ describe('Economy', () => {
 
     expect(() => economy().addShipped('1', 'Extras/cfgeventspawns.xml')).toThrow('Merge its entries into cfgeventspawns.xml');
 
+    // A refresh merges the download's current copy in, registration untouched. Loading kept a
+    // baseline of what shipped, so an entry the server edited is kept while an untouched one
+    // takes the download's version; new entries are added, dropped ones removed.
+    expect(text(`install/mpmissions/${mission}/mods/guns/.types.xml.shipped.xml`)).toBe(types('Rifle', 'Pistol'));
+    put('workshop/1/Extras/types.xml', `<types>\n<type name="Rifle"><nominal>9</nominal></type>\n<type name="New"></type>\n</types>`);
+    put(`install/mpmissions/${mission}/mods/guns/types.xml`, `<types>\n<type name="Rifle"><nominal>1</nominal></type>\n<type name="Pistol"><nominal>5</nominal></type>\n<type name="ServerOnly"></type>\n</types>`);
+    const coreBefore = text(`install/mpmissions/${mission}/cfgeconomycore.xml`);
+    // Pistol was edited on the server (nominal 5, not the shipped 1), so dropping it from the
+    // download is a conflict: the server's version is kept, not removed.
+    expect(economy().refreshShipped('1', 'Extras/types.xml')).toMatchObject({ type: 'types', title: 'Guns', updated: 1, kept: 2, added: 1, removed: 0, conflicts: 1 });
+    expect(text(`install/mpmissions/${mission}/mods/guns/types.xml`)).toBe(
+      `<types>\n<type name="Rifle"><nominal>9</nominal></type>\n<type name="Pistol"><nominal>5</nominal></type>\n<type name="ServerOnly"></type>\n<type name="New"></type>\n</types>`,
+    );
+    expect(text(`install/mpmissions/${mission}/cfgeconomycore.xml`)).toBe(coreBefore);
+    expect(economy().overview().mods[0]).toMatchObject({ files: [{ name: 'types.xml', type: 'types', entries: 4 }] });
+    // The baseline is now the download's copy, for the next refresh.
+    expect(text(`install/mpmissions/${mission}/mods/guns/.types.xml.shipped.xml`)).toBe(
+      `<types>\n<type name="Rifle"><nominal>9</nominal></type>\n<type name="New"></type>\n</types>`,
+    );
+
+    // An entry both sides changed keeps the server's version and is reported as a conflict.
+    put('workshop/1/Extras/types.xml', `<types>\n<type name="Rifle"><nominal>10</nominal></type>\n</types>`);
+    put(`install/mpmissions/${mission}/mods/guns/types.xml`, `<types>\n<type name="Rifle"><nominal>7</nominal></type>\n</types>`);
+    expect(economy().refreshShipped('1', 'Extras/types.xml')).toMatchObject({ kept: 1, conflicts: 1 });
+    expect(text(`install/mpmissions/${mission}/mods/guns/types.xml`)).toBe(`<types>\n<type name="Rifle"><nominal>7</nominal></type>\n</types>`);
+
+    // Without a baseline, a refresh appends new entries but never replaces a loaded one.
+    fs.rmSync(at(`install/mpmissions/${mission}/mods/guns/.types.xml.shipped.xml`));
+    put('workshop/1/Extras/types.xml', `<types>\n<type name="Rifle"><nominal>11</nominal></type>\n<type name="Fresh"></type>\n</types>`);
+    expect(economy().refreshShipped('1', 'Extras/types.xml')).toMatchObject({ updated: 0, kept: 1, added: 1 });
+    expect(text(`install/mpmissions/${mission}/mods/guns/types.xml`)).toBe(`<types>\n<type name="Rifle"><nominal>7</nominal></type>\n<type name="Fresh"></type>\n</types>`);
+
+    // A preview reports the same merge without writing anything.
+    const loadedBefore = text(`install/mpmissions/${mission}/mods/guns/types.xml`);
+    expect(economy().previewRefresh('1', 'Extras/types.xml')).toEqual({
+      name: 'types.xml',
+      hasBaseline: true,
+      updated: 0,
+      kept: 1,
+      added: 0,
+      removed: 0,
+      conflicts: 0,
+      changes: [{ name: 'Rifle', action: 'keep' }],
+    });
+    expect(text(`install/mpmissions/${mission}/mods/guns/types.xml`)).toBe(loadedBefore);
+    expect(() => economy().previewRefresh('1', 'Extras/gone.xml')).toThrow('File not found');
+
+    // A preview names each entry's fate: update, add, remove, keep.
+    put(`install/mpmissions/${mission}/mods/guns/.types.xml.shipped.xml`, types('Rifle', 'Pistol'));
+    put(`install/mpmissions/${mission}/mods/guns/types.xml`, types('Rifle', 'Pistol'));
+    put('workshop/1/Extras/types.xml', `<types>\n<type name="Rifle"><nominal>2</nominal></type>\n<type name="New"></type>\n</types>`);
+    expect(economy().previewRefresh('1', 'Extras/types.xml')).toMatchObject({
+      hasBaseline: true,
+      updated: 1,
+      kept: 0,
+      added: 1,
+      removed: 1,
+      conflicts: 0,
+      changes: [
+        { name: 'Rifle', action: 'update' },
+        { name: 'Pistol', action: 'remove' },
+        { name: 'New', action: 'add' },
+      ],
+    });
+
+    // Refreshing what is not loaded, or a path the download does not ship, is refused.
+    expect(() => economy().refreshShipped('1', 'Extras/cfgeventspawns.xml')).toThrow('not loaded');
+    expect(() => economy().refreshShipped('1', 'Extras/gone.xml')).toThrow('File not found');
+    expect(() => economy().refreshShipped('9', 'Extras/types.xml')).toThrow('not in the mod list');
+
     // A shipped file counts as added under another spelling of its name, as adding it again is refused.
     put('workshop/1/Extras/Guns_Events.xml', '<events><event name="Crash"></event></events>');
     economy().addFile('1', 'guns_events.xml', '<events><event name="Crash"></event></events>');

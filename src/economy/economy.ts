@@ -5,9 +5,9 @@ import { HttpError } from '../errors.js';
 import { resolveInside, walk } from '../paths.js';
 import { missionPath, STOCK_MISSIONS } from '../server/layout.js';
 import { MODS_FOLDER, modTitle } from '../shared/mods.js';
-import type { ContentConfig, EconomyFile, EconomyFolder, EconomyOverview, ModRef, ShippedFile, VanillaReport } from '../shared/types.js';
+import type { ContentConfig, EconomyFile, EconomyFolder, EconomyOverview, ModRef, RefreshPreview, ShippedFile, VanillaReport } from '../shared/types.js';
 import { ECONOMY_CORE, ENTRY_TAG, fileKind, parseCeFolders, typesFiles, writeCeFolders, type CeFile, type CeFolder, type FileKind } from './core.js';
-import { mentionedNames, namedBlocks, xmlError } from './xml.js';
+import { elements, mentionedNames, namedBlocks, xmlError } from './xml.js';
 
 const FILE_NAME = /^[\w.-]+\.xml$/;
 
@@ -24,6 +24,122 @@ const nameKey = (name: string) => name.toLowerCase();
 
 /** The economy folder of a mod, inside the mission. */
 const modFolder = (mod: ModRef) => `${MODS_FOLDER}/${mod.name}`;
+
+/** The snapshot of a shipped file as first loaded, beside its loaded copy. */
+const baselineName = (name: string) => `.${name}.shipped.xml`;
+
+/**
+ * Three-way merge of a shipped economy file into its loaded copy, entry by entry. `baseline`
+ * is the shipped file as first loaded, so an entry the server has edited (loaded differs from
+ * baseline) can be told apart from one that still matches it: the first is kept, the second
+ * takes the download's version. An entry the download changed and the server also changed
+ * keeps the server's version and counts as a conflict. Entries only in the loaded file are
+ * kept; entries only in the shipped file are appended. Without a baseline (a file loaded
+ * before snapshots existed) nothing is replaced, only new entries are appended, so a refresh
+ * can never lose a server edit. The loaded file's header, comments and spacing are preserved:
+ * only entry elements move.
+ */
+/** What a refresh would do to one entry: take the download's version, keep the loaded one, or add/drop it. */
+export interface MergeChange {
+  name: string;
+  /** 'update' takes the download's version; 'keep' leaves the loaded one; 'add' and 'remove' only exist on one side */
+  action: 'update' | 'keep' | 'add' | 'remove';
+  /** Both sides changed the entry from the baseline, so the loaded version wins */
+  conflict?: boolean;
+}
+
+function mergeEntries(loaded: string, baseline: string | null, shipped: string, tag: string): { text: string; updated: number; kept: number; added: number; removed: number; conflicts: number; changes: MergeChange[] } {
+  const entryName = (head: string) => /^\s+name="([^"]+)"/.exec(head)?.[1];
+  const byName = (xml: string) => {
+    const map = new Map<string, { start: number; end: number; text: string }>();
+    for (const entry of elements(xml, tag)) {
+      const name = entryName(entry.head);
+      if (name !== undefined) map.set(name, { start: entry.start, end: entry.end, text: xml.slice(entry.start, entry.end) });
+    }
+    return map;
+  };
+  const loadedByName = byName(loaded);
+  const shippedByName = byName(shipped);
+  const baselineByName = baseline === null ? null : byName(baseline);
+  const counts = { updated: 0, kept: 0, added: 0, removed: 0, conflicts: 0 };
+  const changes: MergeChange[] = [];
+
+  const replacements = new Map<number, string>();
+  const handled = new Set<string>();
+  for (const entry of elements(loaded, tag)) {
+    const name = entryName(entry.head);
+    if (name === undefined || handled.has(name)) continue;
+    handled.add(name);
+    const loadedText = loaded.slice(entry.start, entry.end);
+    const shippedEntry = shippedByName.get(name);
+    if (baselineByName === null) {
+      if (!shippedEntry) continue;
+      counts.kept++;
+      changes.push({ name, action: 'keep' }); // No baseline: never guess whether this entry was edited.
+      continue;
+    }
+    const baseText = baselineByName.get(name)?.text;
+    if (shippedEntry === undefined) {
+      // Dropped from the download: drop it only if the server did not touch it.
+      if (baseText !== undefined && loadedText === baseText) {
+        replacements.set(entry.start, '');
+        counts.removed++;
+        changes.push({ name, action: 'remove' });
+      } else {
+        counts.kept++;
+        const conflict = baseText !== undefined && loadedText !== baseText;
+        if (conflict) counts.conflicts++;
+        changes.push({ name, action: 'keep', ...(conflict ? { conflict: true } : {}) });
+      }
+      continue;
+    }
+    if (baseText === undefined) {
+      counts.kept++; // Not in the baseline, so it was added on the server: keep it.
+      changes.push({ name, action: 'keep' });
+      continue;
+    }
+    if (loadedText === baseText) {
+      if (loadedText !== shippedEntry.text) {
+        replacements.set(entry.start, shippedEntry.text);
+        counts.updated++;
+        changes.push({ name, action: 'update' });
+      }
+      continue;
+    }
+    if (shippedEntry.text === baseText) {
+      counts.kept++; // Only the server changed it.
+      changes.push({ name, action: 'keep' });
+      continue;
+    }
+    // Both changed it: the server's version wins, and the download's change is reported.
+    counts.kept++;
+    counts.conflicts++;
+    changes.push({ name, action: 'keep', conflict: true });
+  }
+
+  let result = '';
+  let position = 0;
+  for (const entry of elements(loaded, tag)) {
+    if (!replacements.has(entry.start)) continue;
+    result += loaded.slice(position, entry.start) + replacements.get(entry.start)!;
+    position = entry.end;
+  }
+  result += loaded.slice(position);
+
+  const newEntries = [...shippedByName.entries()].filter(([name]) => !loadedByName.has(name)).map(([name, entry]) => ({ name, ...entry }));
+  if (newEntries.length > 0) {
+    const closeAt = result.lastIndexOf('</');
+    if (closeAt > 0) {
+      for (const entry of newEntries) changes.push({ name: entry.name, action: 'add' });
+      const first = elements(loaded, tag)[0];
+      const lineStart = first ? loaded.lastIndexOf('\n', first.start) : -1;
+      const indent = lineStart >= 0 ? /^\s*/.exec(loaded.slice(lineStart + 1))?.[0] ?? '' : '';
+      result = result.slice(0, closeAt) + newEntries.map((entry) => `${indent}${entry.text}`).join('\n') + '\n' + result.slice(closeAt);
+      counts.added = newEntries.length;
+    }
+  }
+  return { text: result, ...counts, changes };
+}
 
 /** The mission and the mods as one request sees them. */
 interface Current {
@@ -166,8 +282,71 @@ export class Economy {
     const source = resolveInside(this.modDir(id), relative);
     if (!fs.existsSync(source)) throw new HttpError(404, 'File not found');
     if (fs.statSync(source).size > MAX_EDIT_BYTES) throw new HttpError(400, 'File is too large');
-    const type = this.add(current.mission, modFolder(mod), path.basename(source), fs.readFileSync(source, 'utf8'));
+    const content = fs.readFileSync(source, 'utf8');
+    const type = this.add(current.mission, modFolder(mod), path.basename(source), content);
+    // The shipped copy as first loaded: a refresh merges against it, so server edits can be
+    // told apart from entries that still match what was shipped.
+    this.files.write(missionPath(current.mission, modFolder(mod), baselineName(path.basename(source))), content);
     return { type, title: modTitle(mod) };
+  }
+
+  /**
+   * Merges the current copy of a file from a mod's Workshop download into its loaded copy in the
+   * mod's folder, by entry. The loaded file and the download file are matched by file name, as a
+   * mod update ships the same names. An entry the server has edited (it differs from what the
+   * loaded file holds) or that only the loaded file has is kept as it is; an entry the download
+   * adds, or that the loaded file still holds as shipped, takes the download's version. So a
+   * refresh brings in new entries and fixes entries nobody touched, without overwriting server
+   * tuning. The registration in cfgeconomycore.xml stays as it is. A file that is not loaded, or
+   * whose download no longer ships it, is refused.
+   */
+  /** The loaded copy and the download's current copy of a shipped file, with the baseline between them. */
+  private refreshParts(id: string, relative: string): { folder: string; name: string; loadedPath: string; loaded: string; shipped: string; baseline: string | null; tag: string; type: string } {
+    const current = this.current();
+    const mod = this.mod(current, id);
+    const source = resolveInside(this.modDir(id), relative);
+    if (!fs.existsSync(source)) throw new HttpError(404, 'File not found');
+    if (fs.statSync(source).size > MAX_EDIT_BYTES) throw new HttpError(400, 'File is too large');
+    const name = path.basename(source);
+    const folder = modFolder(mod);
+    const folders = parseCeFolders(this.readCore(current.mission));
+    const registered = folders.some((entry) => entry.folder === folder && entry.files.some((file) => nameKey(file.name) === nameKey(name)));
+    const loadedPath = this.files.findIgnoringCase(missionPath(current.mission, folder, name));
+    if (!registered || loadedPath === null) {
+      throw new HttpError(409, `${folder}/${name} is not loaded. Add it instead.`);
+    }
+    const shipped = fs.readFileSync(source, 'utf8');
+    const loaded = this.files.text(loadedPath);
+    const kind = fileKind(shipped);
+    if (!kind || 'mergeInto' in kind) throw new HttpError(400, `${name} is not an economy file the game can load`);
+    if (loaded === null || xmlError(loaded) !== null || xmlError(shipped) !== null) {
+      throw new HttpError(400, `${name} is not valid XML`);
+    }
+    const tag = ENTRY_TAG[kind.type];
+    if (!tag) throw new HttpError(400, `${name} is not an economy file the game can load`);
+    // The shipped copy as first loaded, if one was kept. Without it (a file loaded before
+    // snapshots existed) the merge only appends new entries, never replacing a loaded one.
+    const baseline = this.files.text(missionPath(current.mission, folder, baselineName(name)));
+    if (baseline !== null && xmlError(baseline) !== null) throw new HttpError(400, `${name} is not valid XML`);
+    return { folder, name, loadedPath, loaded, shipped, baseline, tag, type: kind.type };
+  }
+
+  /** What refreshing a loaded file would do, entry by entry. Writes nothing. */
+  previewRefresh(id: string, relative: string): RefreshPreview {
+    const { name, loaded, shipped, baseline, tag } = this.refreshParts(id, relative);
+    const { changes, updated, kept, added, removed, conflicts } = mergeEntries(loaded, baseline, shipped, tag);
+    return { name, hasBaseline: baseline !== null, updated, kept, added, removed, conflicts, changes };
+  }
+
+  refreshShipped(id: string, relative: string): { type: string; title: string } {
+    const current = this.current();
+    const mod = this.mod(current, id);
+    const { folder, name, loadedPath, loaded, shipped, baseline, tag, type } = this.refreshParts(id, relative);
+    const merged = mergeEntries(loaded, baseline, shipped, tag);
+    this.files.write(loadedPath, merged.text);
+    // The new download becomes the baseline for the next refresh, even where the server won.
+    this.files.write(missionPath(current.mission, folder, baselineName(name)), shipped);
+    return { type, title: modTitle(mod), ...merged };
   }
 
   /**
@@ -225,6 +404,7 @@ export class Economy {
     // The registration before its file, for the same reason as in `add`.
     unregister();
     this.files.removeIfPresent(missionPath(mission, folder, name));
+    this.files.removeIfPresent(missionPath(mission, folder, baselineName(name)));
   }
 
   /**
@@ -262,10 +442,19 @@ export class Economy {
       for (const name of present) {
         this.files.move(missionPath(mission, from, name), missionPath(mission, to, name));
         moved.push(name);
+        // A baseline that travels with its file keeps a refresh working after the move.
+        if (this.files.findIgnoringCase(missionPath(mission, from, baselineName(name))) === missionPath(mission, from, baselineName(name))) {
+          this.files.move(missionPath(mission, from, baselineName(name)), missionPath(mission, to, baselineName(name)));
+        }
       }
       register();
     } catch (error) {
-      for (const name of moved) this.files.move(missionPath(mission, to, name), missionPath(mission, from, name));
+      for (const name of moved) {
+        this.files.move(missionPath(mission, to, name), missionPath(mission, from, name));
+        if (this.files.findIgnoringCase(missionPath(mission, to, baselineName(name))) === missionPath(mission, to, baselineName(name))) {
+          this.files.move(missionPath(mission, to, baselineName(name)), missionPath(mission, from, baselineName(name)));
+        }
+      }
       throw error;
     }
     return { folder: to, count: names.length };
