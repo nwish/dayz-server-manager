@@ -135,6 +135,8 @@ const watcher = new UpdateWatcher({
   },
   downloadedAhead: (mod) => mirrorOf(mod, steam.modDir(mod.id), env.serverDir) === 'outdated',
   busy: () => controller.busy,
+  economy: { unloaded: (id) => economy.unloaded(id) },
+  record: events.record,
   log: logManager,
 });
 const announcer = new Announcer({
