@@ -56,7 +56,8 @@ ones, and when they were last seen; the newest 5000 players are kept in `players
 while offline. Each player also has the number of sessions and the time connected, counted from
 join to leave (time in the lobby included). A session that is still going counts up to now, and
 one that goes on while the manager restarts carries over. The columns sort the list, the greatest
-first, over all known players, not only those shown.
+first, over all known players, not only those shown. Time during which the manager was off and
+the player left does not count.
 
 ## Bans
 
