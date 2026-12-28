@@ -10,7 +10,9 @@ the settings of BaseBuildingPlus, are [mod modules](mod-modules.md).
 
 - **Client + Server** mods are loaded with `-mod`, **Server only** mods with `-servermod`, after
   the others. The order of each list is the load order; mods others depend on, such as CF, belong
-  at the top.
+  at the top. Drag a mod by its handle to move it, or focus the handle and use the up and down
+  arrow keys. While the server runs, **Revert order** puts back the order of the last start; mods in
+  their old order need no restart.
 - A Workshop link or ID adds one mod; a collection link adds every DayZ mod in it, in the
   collection's order. Items that are not DayZ items are dropped.
 - The folder name (`@<folder name>` on the server) comes from the title. When two mods would get
@@ -98,16 +100,30 @@ Config → Economy shows one card per mod that has economy files or ships some, 
 the **Misc** card. A filter at the top narrows every card to the files whose name matches. Mods with
 neither are named in one line at the end.
 
-- **A mod's card** lists its registered files with their kind (`types`, `spawnabletypes`,
-  `events`, …) and number of entries, then what its Workshop download ships and the mission does
-  not load yet: **Not loaded** with an **Add** button, or **Merge into `<file>` by hand** for files
-  such as `cfgeventspawns.xml` that cannot be loaded separately. A registered file that does not
-  exist is marked **File missing**. The header counts these, in the warning colour, and has **Add
+- **A mod's card** lists its registered files with their status, kind (`types`, `spawnabletypes`,
+  `events`, …) and number of entries. A file that exists is **Loaded**; one that does not is marked
+  **File missing**. Then come what its Workshop download ships and the mission does not load yet:
+  **Not loaded** with an **Add** button, or **Merge into `<file>` by hand** for files such as
+  `cfgeventspawns.xml` that cannot be loaded separately. The header counts the files that need
+  attention, in the warning colour, and has **Add
   files** to upload XML files from your computer into the mod's folder. The type is read from each
   file's root element.
+- **Files the server does not use.** Some mods ship central economy files and tell you to edit
+  their own JSON files instead. **Not used** on a shipped file hides it from the card's list and
+  from the header's count; it deletes and changes nothing. At the bottom of the card, a button
+  **▸ N not used** opens the hidden files, muted, with **Use again**. The mark is kept with the
+  mod in `content.yaml`, so it goes with config packages, and needs no restart. A mod whose files
+  are all marked keeps its card, with only that button.
+- **Look before you add.** **View** on a shipped file shows its text, also for those to merge by
+  hand, so you can copy the entries you need. The dialog says what the file is (loaded as a list of
+  a kind, or to merge into a mission file), how many entries it has and how large it is, and
+  names what would refuse it: invalid XML, no economy file, a name taken in the folder. **Add**
+  there adds it when nothing refuses. **Add files** shows the chosen files the same way, one at a
+  time, before any is added, and adds those that nothing refuses. Long files are shown cut off;
+  adding takes the whole file. Nothing is written until you add.
 - **A list of your own replaces the shipped ones.** Once a mod's folder loads a file of a kind
   that is not one of the download's files under its name, say your own `types` list built from
-  several of the author's, the shipped files of that kind are listed last, muted, as **Not used**,
+  several of the author's, the shipped files of that kind are listed last, muted, as **Replaced**,
   and no longer counted. A shipped file added as it is does not do this: the other shipped files
   stay **Not loaded**, as they may be the rest of a set.
 - **The Misc card** lists the files of `misc/`, has **Add files** for it, and shows the vanilla
@@ -128,6 +144,23 @@ game version. It shows how many loot types the mission lacks (click to list them
 a new file in `misc/`, named by the date (`vanilla_types_<date>.xml`, a second one that day
 `vanilla_types_<date>_2.xml`). The stock tables contain entries the game itself ignores; comment
 those out, and the comparison treats them as left out on purpose.
+
+### Loot editor
+
+Config → Loot edits the loot types (`<type name="...">`) of `db/types.xml` and of every `types` file
+`cfgeconomycore.xml` registers: nominal, minimum, lifetime, restock, quantity, cost, the six flags,
+category, usage, value and tag. Pick a file, search, filter by category or usage, change numbers
+in the table and open a row for the rest; **Save** writes all pending changes at once. The names
+offered for category, usage, value and tag are those `cfglimitsdefinition.xml` defines.
+
+A save changes only the types that were edited, added or removed. Comments, the order, the
+indentation and every other type stay as they are; inside an edited type, elements the editor does
+not know (for example `<usage user="…"/>`) are kept. A number left empty is left out of the file,
+and the game then uses its default. When two types of a file have one name, the game uses the last
+one, and so does the editor; it warns about the names. When the file
+changed on the server since it was opened, nothing is saved at first: the table shows the file as it
+is now with your changes on top, and saving again writes them. Like every file change, a save marks
+the server as needing a restart.
 
 ## Config check
 

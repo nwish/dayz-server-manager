@@ -15,6 +15,10 @@ import type {
   ContentSave,
   EconomyOverview,
   RefreshPreview,
+  EconomyPreview,
+  LootContent,
+  LootOverview,
+  LootSave,
   FileComparison,
   FileSaved,
   FileText,
@@ -22,6 +26,7 @@ import type {
   InstanceSave,
   KickRequest,
   KnownPlayer,
+  KnownSort,
   LoginRequest,
   LogChunk,
   LogFile,
@@ -162,7 +167,7 @@ export const api = {
   chatRuns: () => request<ChatRun[]>('GET', '/players/chat'),
   chat: (name: string) => request<ChatLog>('GET', `/players/chat/${encodeURIComponent(name)}`),
   chatUrl: (name: string) => `/api/players/chat/${encodeURIComponent(name)}/download`,
-  knownPlayers: (search: string) => request<KnownPlayer[]>('GET', `/players/known?q=${encodeURIComponent(search)}`),
+  knownPlayers: (search: string, sort: KnownSort) => request<KnownPlayer[]>('GET', `/players/known?q=${encodeURIComponent(search)}&sort=${sort}`),
   bans: () => request<Ban[]>('GET', '/players/bans'),
   ban: (ban: BanRequest) => request('POST', '/players/bans', ban),
   /** Refused with 409 when entry `index` no longer bans `id` */
@@ -214,12 +219,23 @@ export const api = {
   refreshShippedFile: (modId: string, path: string) => request<EconomyOverview>('POST', '/economy/refresh', { modId, path }),
   /** What refreshing a loaded file would do, entry by entry; writes nothing */
   previewRefreshFile: (modId: string, path: string) => request<RefreshPreview>('POST', '/economy/refresh/preview', { modId, path }),
+  setEconomyFileUnused: (modId: string, path: string, unused: boolean) => request<EconomyOverview>('POST', '/economy/unused', { modId, path, unused }),
+  /** What a file of the mod's Workshop download would be when added; changes nothing */
+  previewShippedFile: (modId: string, path: string) => request<EconomyPreview>('POST', '/economy/preview', { modId, path }),
+  /** What a file would be when added into a mod's folder, or into misc for a mod id of null; changes nothing */
+  previewEconomyFile: (modId: string | null, name: string, content: string) =>
+    request<EconomyPreview>('POST', '/economy/preview', { modId, name, content }),
   removeEconomyFile: (folder: string, name: string) =>
     request('DELETE', `/economy/files?folder=${encodeURIComponent(folder)}&name=${encodeURIComponent(name)}`),
   /** Into a mod's folder, or into misc for a mod id of null; refused with 409 when a name is taken there */
   moveEconomyFolder: (from: string, modId: string | null) =>
     request<EconomyOverview>('POST', '/economy/folders/move', { from, modId }),
   addVanilla: () => request<EconomyOverview>('POST', '/economy/vanilla'),
+  lootFiles: () => request<LootOverview>('GET', '/loot'),
+  /** The types of one file of `lootFiles` */
+  lootTypes: (path: string) => request<LootContent>('GET', `/loot/types${query(path)}`),
+  /** Refused with 409 and `stale` when the file changed since `revision`; answers the file as it is now */
+  saveLootTypes: (save: LootSave) => request<LootContent>('PATCH', '/loot/types', save),
   checks: () => request<ConfigCheck>('GET', '/checks'),
   /** A crash report as Markdown */
   crash: (name: string) => text(`/crashes/${name}`),

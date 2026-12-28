@@ -116,6 +116,14 @@ export const ChestIcon = icon(
   </>,
 );
 
+/** A table with a header row and a name column, for the loot types. */
+export const LootTableIcon = icon(
+  <>
+    <rect x="3" y="4" width="18" height="16" rx="1" />
+    <path d="M3 9h18M3 14.5h18M9 9v11" />
+  </>,
+);
+
 /** A person with a list, for the users of the manager. */
 export const UserListIcon = icon(
   <>
@@ -218,6 +226,9 @@ export const HelpIcon = icon(
 );
 
 // --- Actions ---------------------------------------------------------------
+
+/** Two columns of three dots: the handle to drag an item by. */
+export const GripIcon = icon(<path d="M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01" strokeWidth={3} />);
 
 export const ArrowUpIcon = icon(<path d="M12 19V5M5 12l7-7 7 7" />);
 
