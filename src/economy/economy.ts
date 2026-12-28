@@ -217,11 +217,11 @@ export class Economy {
     return mod;
   }
 
-  private describe(mission: string, folder: string, file: CeFile): EconomyFile {
+  private describe(mission: string, folder: string, file: CeFile, shippedPath?: string): EconomyFile {
     const relative = missionPath(mission, folder, file.name);
     const content = this.files.text(relative);
     const tag = ENTRY_TAG[file.type];
-    return { ...file, path: relative, exists: content !== null, entries: content !== null && tag ? namedBlocks(content, tag).size : null };
+    return { ...file, path: relative, exists: content !== null, entries: content !== null && tag ? namedBlocks(content, tag).size : null, ...(shippedPath !== undefined ? { shippedPath } : {}) };
   }
 
   /**
@@ -231,15 +231,16 @@ export class Economy {
   overview(): EconomyOverview {
     const { mission, mods } = this.current();
     const registered = parseCeFolders(this.readCore(mission));
-    const folderOf = (folder: string): EconomyFolder => ({
+    const folderOf = (folder: string, shippedByName?: Map<string, string>): EconomyFolder => ({
       folder,
-      files: registered.filter((entry) => entry.folder === folder).flatMap((entry) => entry.files.map((file) => this.describe(mission, folder, file))),
+      files: registered.filter((entry) => entry.folder === folder).flatMap((entry) => entry.files.map((file) => this.describe(mission, folder, file, shippedByName?.get(nameKey(file.name))))),
     });
 
     const seen = new Set<string>();
     const owned = mods.map((mod) => {
-      const own = folderOf(modFolder(mod));
       const download = this.shipped(mod.id, seen);
+      const shippedByName = new Map(download.map((file) => [nameKey(path.posix.basename(file.path)), file.path]));
+      const own = folderOf(modFolder(mod), shippedByName);
       const nameOf = (file: { path: string }) => nameKey(path.posix.basename(file.path));
       const shippedNames = new Set(download.map(nameOf));
       const added = new Set(own.files.map((file) => nameKey(file.name)));
@@ -254,7 +255,7 @@ export class Economy {
     for (const file of this.kinds.keys()) if (!seen.has(file)) this.kinds.delete(file);
 
     const sorted = new Set([MISC_FOLDER, ...owned.map((mod) => mod.folder)]);
-    const unsorted = [...new Set(registered.map((entry) => entry.folder))].filter((folder) => !sorted.has(folder)).map(folderOf);
+    const unsorted = [...new Set(registered.map((entry) => entry.folder))].filter((folder) => !sorted.has(folder)).map((folder) => folderOf(folder));
     return { mods: owned, misc: folderOf(MISC_FOLDER), unsorted, vanilla: this.vanillaReport(mission, registered) };
   }
 

@@ -299,7 +299,8 @@ describe('Economy', () => {
       `<types>\n<type name="Rifle"><nominal>9</nominal></type>\n<type name="Pistol"><nominal>5</nominal></type>\n<type name="ServerOnly"></type>\n<type name="New"></type>\n</types>`,
     );
     expect(text(`install/mpmissions/${mission}/cfgeconomycore.xml`)).toBe(coreBefore);
-    expect(economy().overview().mods[0]).toMatchObject({ files: [{ name: 'types.xml', type: 'types', entries: 4 }] });
+    // The loaded file points at its download copy, so the Refresh button has a target; the shipped list stays the not-loaded files only.
+    expect(economy().overview().mods[0]).toMatchObject({ files: [{ name: 'types.xml', type: 'types', entries: 4, shippedPath: 'Extras/types.xml' }], shipped: [{ path: 'Extras/cfgeventspawns.xml' }] });
     // The baseline is now the download's copy, for the next refresh.
     expect(text(`install/mpmissions/${mission}/mods/guns/.types.xml.shipped.xml`)).toBe(
       `<types>\n<type name="Rifle"><nominal>9</nominal></type>\n<type name="New"></type>\n</types>`,

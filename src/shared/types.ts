@@ -762,6 +762,8 @@ export interface EconomyFile {
   exists: boolean;
   /** Number of entries, where the type has countable ones */
   entries: number | null;
+  /** Path inside the mod's Workshop download, when it ships a file of the same name; the Refresh button's target */
+  shippedPath?: string;
 }
 
 /** A folder of economy files, relative to the mission, with the files registered in it in their order. */

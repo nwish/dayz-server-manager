@@ -66,12 +66,10 @@ export function FileTable({ folder, files, modId, shipped = [], onChanged }: Fil
     if (marked) await reloadConfig();
   };
   const refresh = async (file: EconomyFile) => {
-    if (!modId) return;
-    const shippedFile = shippedByName.get(file.name.toLowerCase());
-    if (!shippedFile) return;
+    if (!modId || !file.shippedPath) return;
     // Preview first: what the merge would do, entry by entry, before anything is written.
     try {
-      setPreview({ file, shippedPath: shippedFile.path, preview: await api.previewRefreshFile(modId, shippedFile.path) });
+      setPreview({ file, shippedPath: file.shippedPath, preview: await api.previewRefreshFile(modId, file.shippedPath) });
     } catch (cause) {
       await run(async () => {
         throw cause;
@@ -84,8 +82,6 @@ export function FileTable({ folder, files, modId, shipped = [], onChanged }: Fil
     setPreview(null);
     await run(async () => onChanged(await api.refreshShippedFile(modId, shippedPath)), `${file.name} refreshed`);
   };
-  // The download's copy of a loaded file, matched by file name: what a refresh would take.
-  const shippedByName = new Map(shipped.map((file) => [fileName(file.path).toLowerCase(), file]));
   const open = shipped.filter((file) => !file.unused && !isReplaced(file));
   const replaced = shipped.filter((file) => !file.unused && isReplaced(file));
   const unused = shipped.filter((file) => file.unused);
@@ -123,7 +119,7 @@ export function FileTable({ folder, files, modId, shipped = [], onChanged }: Fil
                       Open
                     </ButtonLink>
                   )}
-                  {file.exists && modId && shippedByName.has(file.name.toLowerCase()) && (
+                  {file.exists && modId && file.shippedPath && (
                     <Button variant="ghost" disabled={pending} onClick={() => void refresh(file)}>
                       Refresh
                     </Button>
