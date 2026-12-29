@@ -54,13 +54,14 @@ const content = () => store.load().content;
 const files = new ConfigFiles(env.serverDir, () => content().mission);
 // Before anything else: a game update the manager did not see to its end left the mission folder set aside.
 for (const mission of files.putBackMission()) logManager(`Mission folder ${mission} put back after an interrupted game update`);
-const steam = new SteamCmd(
+const steam: SteamCmd = new SteamCmd(
   {
     dir: env.steamcmdDir,
     homeDir: env.steamHomeDir,
     serverDir: env.serverDir,
     credentials: () => ({ username: accounts.values.steamUsername, password: accounts.values.steamPassword }),
     keepMission: (task) => files.keepMission(task),
+    watchModDownload: (id, firstInstall) => economy.watchDownload(id, firstInstall, events.record),
   },
   log,
 );

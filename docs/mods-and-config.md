@@ -10,7 +10,9 @@ the settings of BaseBuildingPlus, are [mod modules](mod-modules.md).
 
 - **Client + Server** mods are loaded with `-mod`, **Server only** mods with `-servermod`, after
   the others. The order of each list is the load order; mods others depend on, such as CF, belong
-  at the top.
+  at the top. Drag a mod by its handle to move it, or focus the handle and use the up and down
+  arrow keys. While the server runs, **Revert order** puts back the order of the last start; mods in
+  their old order need no restart.
 - A Workshop link or ID adds one mod; a collection link adds every DayZ mod in it, in the
   collection's order. Items that are not DayZ items are dropped.
 - The folder name (`@<folder name>` on the server) comes from the title. When two mods would get
@@ -155,9 +157,10 @@ A save changes only the types that were edited, added or removed. Comments, the 
 indentation and every other type stay as they are; inside an edited type, elements the editor does
 not know (for example `<usage user="…"/>`) are kept. A number left empty is left out of the file,
 and the game then uses its default. When two types of a file have one name, the game uses the last
-one, and so does the editor; it warns about the names. A file that changed on the server since it
-was opened is not overwritten: reload it and make the change again. Like every file change, a save
-marks the server as needing a restart.
+one, and so does the editor; it warns about the names. When the file
+changed on the server since it was opened, nothing is saved at first: the table shows the file as it
+is now with your changes on top, and saving again writes them. Like every file change, a save marks
+the server as needing a restart.
 
 ## Config check
 

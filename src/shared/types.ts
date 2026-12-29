@@ -119,10 +119,11 @@ export interface TellRequest {
   message: string;
 }
 
-/** A player who has been on the server, kept in `players.json`. */
 /** What the known players are ordered by, the greatest first. */
 export const KNOWN_SORTS = ['lastSeen', 'sessions', 'playtime'] as const;
 export type KnownSort = (typeof KNOWN_SORTS)[number];
+
+/** A player who has been on the server, kept in `players.json`. */
 
 export interface KnownPlayer {
   /** BattlEye GUID */
@@ -595,6 +596,9 @@ export interface Progress {
   bytes?: { done: number; total: number };
 }
 
+/** The mods a start of the server reads, in load order. */
+export type StartedMods = Record<'mods' | 'serverMods', Pick<ModRef, 'id' | 'name'>[]>;
+
 export interface Status {
   /** Server name, player limit and mission from the config, for those who may not read the config */
   name: string;
@@ -625,7 +629,7 @@ export interface Status {
   /** Something was changed while the server was up that only the next start applies */
   restartNeeded: boolean;
   /** The mod lists the running server started with; null while it is down */
-  startedMods: Pick<ContentConfig, 'mods' | 'serverMods'> | null;
+  startedMods: StartedMods | null;
   players: Player[];
   live: LiveState;
   /** The game runs an older (or another) build of the live data mod than this manager brings: it is updated by the next start */

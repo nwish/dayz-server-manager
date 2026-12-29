@@ -53,10 +53,9 @@ exceptions to the rule that the manager does not analyse game logs, see
 
 Every player seen joining or leaving, by BattlEye GUID, with the current name and up to 10 earlier
 ones, and when they were last seen; the newest 5000 players are kept in `players.json`. A known player can be banned
-while offline. Each player also has the number of sessions and the time connected, counted from
-join to leave (time in the lobby included). A session that is still going counts up to now, and
-one that goes on while the manager restarts carries over. The columns sort the list, the greatest
-first, over all known players, not only those shown.
+while offline. The table also has the number of sessions and the time connected, from join to leave,
+and sorts by each of the three columns. A session carries on over a restart of the manager; time
+during which the manager was off and the player left does not count.
 
 ## Bans
 

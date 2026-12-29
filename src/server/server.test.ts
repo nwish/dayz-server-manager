@@ -419,6 +419,9 @@ describe('ServerController', () => {
     expect(controller.status().restartNeeded).toBe(true);
     store.saveContent(content);
     expect(controller.status().restartNeeded).toBe(false);
+    // Nor for what no start reads.
+    store.saveContent({ ...content, mods: [{ ...first!, title: 'Another title', unusedEconomyFiles: ['types.xml'] }, second] });
+    expect(controller.status().restartNeeded).toBe(false);
     await controller.stop();
   });
 

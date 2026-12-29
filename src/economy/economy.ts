@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { MAX_EDIT_BYTES, type ConfigFiles } from '../config/files.js';
 import { HttpError } from '../errors.js';
+import type { RecordEvent } from '../events.js';
 import { resolveInside, walk } from '../paths.js';
 import { missionPath, STOCK_MISSIONS } from '../server/layout.js';
 import { MODS_FOLDER, modTitle } from '../shared/mods.js';
@@ -139,6 +140,52 @@ export class Economy {
     const sorted = new Set([MISC_FOLDER, ...owned.map((mod) => mod.folder)]);
     const unsorted = [...new Set(registered.map((entry) => entry.folder))].filter((folder) => !sorted.has(folder)).map(folderOf);
     return { mods: owned, misc: folderOf(MISC_FOLDER), unsorted, vanilla: this.vanillaReport(mission, registered) };
+  }
+
+  /**
+   * The paths, inside the mod's download, of its economy files that are shipped but not loaded:
+   * not added, not marked as not used, and not replaced by the server's own list of that type.
+   * The same set the Overview banner counts; download alerts use its newly shipped subset.
+   */
+  unloaded(id: string): string[] {
+    const { mission, mods } = this.current();
+    const mod = this.mod({ mission, mods }, id);
+    const folders = parseCeFolders(this.readCore(mission));
+    const folder = modFolder(mod);
+    const added = new Set(folders.filter((entry) => entry.folder === folder).flatMap((entry) => entry.files.map((file) => nameKey(file.name))));
+    const download = this.shipped(id, new Set());
+    const nameOf = (file: { path: string }) => nameKey(path.posix.basename(file.path));
+    const shippedNames = new Set(download.map(nameOf));
+    const own = folders
+      .filter((entry) => entry.folder === folder)
+      .flatMap((entry) => entry.files)
+      .filter((file) => this.files.text(missionPath(mission, folder, file.name)) !== null && !shippedNames.has(nameKey(file.name)));
+    const ownTypes = new Set(own.map((file) => file.type));
+    const unused = new Set(mod.unusedEconomyFiles);
+    return download
+      .filter((file) => !added.has(nameOf(file)))
+      .filter((file) => !unused.has(file.path))
+      .filter((file) => !('type' in file && ownTypes.has(file.type)))
+      .map((file) => file.path);
+  }
+
+  /**
+   * Captures the economy paths before SteamCMD touches the download, then reports only newly
+   * shipped files still waiting for a decision once that mod has downloaded successfully.
+   * The initial scan does not need the mission (it may not exist on a first game install).
+   */
+  watchDownload(id: string, firstInstall: boolean, record: RecordEvent): () => void {
+    const before = new Set(firstInstall ? [] : this.shipped(id, new Set()).map((file) => file.path));
+    return () => {
+      const files = this.unloaded(id).filter((file) => !before.has(file));
+      if (files.length === 0) return;
+      const mod = this.mod(this.current(), id);
+      record(
+        'economy-files',
+        `${modTitle(mod)} ${firstInstall ? 'ships' : 'update ships'} ${files.length} new economy ${files.length === 1 ? 'file' : 'files'} not loaded yet`,
+        { mods: [id], files },
+      );
+    };
   }
 
   /** The folder files go into: a mod's, or misc for a mod id of null. */
