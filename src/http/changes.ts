@@ -24,6 +24,7 @@ const INSTANCE_SETTINGS: Record<keyof InstanceConfig, string> = {
   updates: 'updates',
   messages: 'messages',
   backup: 'backups',
+  liveData: 'live data',
 };
 
 /** ": 2 added, 1 removed" by ID, empty when the same IDs are in both. */

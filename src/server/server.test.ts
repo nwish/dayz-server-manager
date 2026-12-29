@@ -1,6 +1,7 @@
 import dgram from 'node:dgram';
 import fs from 'node:fs';
 import path from 'node:path';
+import { LiveData } from '../live/live.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { actingAs, actor } from '../actor.js';
 import { ConfigStore } from '../config/store.js';
@@ -337,6 +338,8 @@ describe('ServerController', () => {
       record: (type, text, data) => events.push(`${type}: ${text}${data?.report ? ` (${data.report})` : ''}${actor() ? ` (by ${actor()})` : ''}`),
       tracker: new PlayerTracker(),
       checkContent: () => options.findings ?? [],
+      live: new LiveData(serverDir),
+      bridgeDir: path.join(serverDir, '..', 'no-bridge'),
       timing: {
         rconPollMs: 10,
         readyTimeoutMs: options.readyTimeoutMs ?? 60_000,

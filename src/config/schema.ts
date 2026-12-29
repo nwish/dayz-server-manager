@@ -52,6 +52,7 @@ export const instanceSchema = z.strictObject({
     onRestart: z.boolean(),
     keep: z.number().int().min(INSTANCE_BOUNDS.backupKeep.min),
   }),
+  liveData: z.strictObject({ enabled: z.boolean() }),
 }) satisfies z.ZodType<InstanceConfig>;
 
 /** The content as `content.yaml` and the API accept it, with the rules across its keys. */

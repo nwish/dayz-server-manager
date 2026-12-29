@@ -13,6 +13,7 @@ export const DEFAULT_INSTANCE: InstanceConfig = {
   updates: { checkMinutes: 10, game: true, mods: true, restartDelayMinutes: 5 },
   messages: { welcome: '', recurring: [] },
   backup: { onRestart: true, keep: 14 },
+  liveData: { enabled: false },
 };
 
 /** The content of a fresh instance. */

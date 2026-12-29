@@ -10,8 +10,8 @@ import { shortText, type Services } from './routes.js';
 /** The config revision a save is based on */
 const revisionField = z.string().min(1);
 
-/** Instance settings a start writes into serverDZ.cfg or the launch arguments. */
-const START_SETTINGS = ['name', 'maxPlayers', 'password', 'launchArgs'] as const;
+/** Instance settings a start writes into serverDZ.cfg or the launch arguments, or installs mods for. */
+const START_SETTINGS = ['name', 'maxPlayers', 'password', 'launchArgs', 'liveData'] as const;
 
 /** The config: the instance settings and the content, the missions and mods to choose from, and the check of it all. */
 export function configRoutes(app: FastifyInstance, { store, files, workshop, controller, events }: Services): void {
