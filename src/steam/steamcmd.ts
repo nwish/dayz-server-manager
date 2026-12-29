@@ -27,21 +27,34 @@ const IDLE_MS = {
 
 /** What Steam allows in an account name. */
 const STEAM_ACCOUNT_NAME = /^[A-Za-z0-9_]{3,64}$/;
+/** A Steam Guard code, from the e-mail Steam sends or from the authenticator app */
+const STEAM_GUARD_CODE = /^[A-Za-z0-9]{4,12}$/;
 /** Characters a value in a SteamCMD script cannot contain: it could end its argument or its line. */
 const UNSCRIPTABLE = /["\x00-\x1f\x7f]/;
 /** Values written without quotes */
 const PLAIN = /^[\w./:-]+$/;
 
+/** What a run says when Steam Guard stops it and no one is there to give a code: a download, not a check. */
+const GUARD_STOPPED = 'Steam login failed: Steam Guard needs a new code for this account. Enter the account again under Config → Access & permissions.';
+
 const FAILURES: [RegExp, string][] = [
   [/Invalid Password/i, 'Steam login failed: wrong account name or password'],
-  [/Steam Guard|Two-factor|Account Logon Denied|Auth Code/i, 'Steam login failed: Steam Guard is switched on for this account'],
+  [/Steam Guard|Two-factor|Account Logon Denied|Auth Code/i, GUARD_STOPPED],
   [/Rate Limit Exceeded/i, 'Steam login failed: too many attempts, try again later'],
   [/No subscription/i, 'The Steam account does not own the required app'],
 ];
 
+/**
+ * The login of an account with Steam Guard on, which Steam lets through only with a code. The
+ * message says what to enter; the UI shows a field for the code when it sees this error.
+ */
+export class SteamGuardRequired extends Error {}
+
 interface SteamCredentials {
   username: string;
   password: string;
+  /** A Steam Guard code, for the one login that authorizes this installation; later logins need none */
+  guardCode?: string;
 }
 
 interface SteamOptions {
@@ -52,17 +65,26 @@ interface SteamOptions {
   credentials: () => SteamCredentials;
   /** Runs a game install or update so that it cannot replace the current mission folder */
   keepMission: <T>(task: () => Promise<T>) => Promise<T>;
+  /** Captures a mod before downloading; the returned callback runs only after its successful download. */
+  watchModDownload?: (id: string, firstInstall: boolean) => () => void;
   /** Replaces the SteamCMD process, for tests: gets the script lines and the run's abort signal, resolves with the output. */
   exec?: (script: string[], signal?: AbortSignal) => Promise<string>;
 }
 
-/** The problem SteamCMD reports in its output, null when there is none. */
-const failureOf = (output: string) => FAILURES.find(([pattern]) => pattern.test(output))?.[1] ?? null;
+/**
+ * The problem SteamCMD reports in its output, null when there is none. SteamCMD says "Steam Guard
+ * code provided." when it was given one, which is no problem.
+ */
+const failureOf = (output: string) => {
+  const reported = output.replace(/^.*Steam Guard code provided.*$/gim, '');
+  return FAILURES.find(([pattern]) => pattern.test(reported))?.[1] ?? null;
+};
 
 /** Why SteamCMD cannot use this account, null when it can. */
-export function steamAccountProblem({ username, password }: SteamCredentials): string | null {
+export function steamAccountProblem({ username, password, guardCode }: SteamCredentials): string | null {
   if (!STEAM_ACCOUNT_NAME.test(username)) return 'A Steam account name has 3 to 64 letters, digits or _';
   if (!password || UNSCRIPTABLE.test(password)) return 'Steam passwords with " or control characters cannot be passed to SteamCMD';
+  if (guardCode && !STEAM_GUARD_CODE.test(guardCode)) return 'A Steam Guard code is letters and digits only, usually 5';
   return null;
 }
 
@@ -107,6 +129,9 @@ interface RunOptions extends UpdateOptions {
   idleMessage?: string;
   logged?: boolean;
   keepMission?: boolean;
+  /** Runs inside the SteamCMD queue, outside of the mission being set aside. */
+  before?: () => void;
+  after?: (output: string) => void;
 }
 
 /** Both parts of SteamCMD are there: the script and the binary it runs. */
@@ -203,11 +228,18 @@ export class SteamCmd {
     // Not streamed into the log: these credentials are not saved yet, so nothing would hide them.
     const output = await this.run([this.login(account), ['quit']], {
       idleMs: IDLE_MS.login,
-      idleMessage: 'Steam did not answer in time. Is Steam Guard switched off for this account?',
+      idleMessage: 'Steam did not answer in time. Does the account wait for a Steam Guard code, or is Steam unreachable?',
       logged: false,
       progress,
     });
     const failure = failureOf(output);
+    if (failure === GUARD_STOPPED) {
+      throw new SteamGuardRequired(
+        account.guardCode
+          ? 'Steam did not accept the Steam Guard code. Enter the newest code: from the latest e-mail Steam sent, or from the authenticator app.'
+          : 'Steam Guard is on for this account. Enter the code Steam e-mailed you just now, or the one your authenticator app shows.',
+      );
+    }
     if (failure) throw new Error(failure);
     if (/Logging in user .*\.\.\.OK|Waiting for user info\.\.\.OK/.test(output)) return;
     const reason = /FAILED \((.+?)\)/.exec(output)?.[1];
@@ -220,6 +252,16 @@ export class SteamCmd {
     if (!this.configured) throw new Error('No Steam account is set. Add one under Config → Access & permissions.');
 
     let pending = modIds;
+    // Keep each pre-download snapshot across retries, including when SteamCMD wrote some files
+    // during an incomplete attempt. Notification failures must not interfere with downloading.
+    const observers = new Map<string, (() => void) | undefined>();
+    const observe = (id: string, task: () => (() => void) | void) => {
+      try {
+        return task();
+      } catch (error) {
+        this.log.push('manager', `Economy files for mod ${id} could not be checked: ${messageOf(error)}`);
+      }
+    };
     for (let attempt = 1; attempt <= MOD_ATTEMPTS; attempt++) {
       const withGame = game && attempt === 1;
       if (attempt > 1) progress?.({ kind: 'attempt', attempt, attempts: MOD_ATTEMPTS });
@@ -230,17 +272,40 @@ export class SteamCmd {
         ...pending.map((id) => ['workshop_download_item', GAME_APP, id]),
         ['quit'],
       ];
-      const output = await this.run(commands, { idleMs: IDLE_MS.download, keepMission: withGame, progress, signal });
+      await this.run(commands, {
+        idleMs: IDLE_MS.download,
+        keepMission: withGame,
+        progress,
+        signal,
+        before: () => {
+          if (!this.options.watchModDownload) return;
+          const installed = this.installedMods();
+          for (const id of pending) {
+            if (!observers.has(id)) observers.set(id, observe(id, () => this.options.watchModDownload!(id, !installed.has(id))) ?? undefined);
+          }
+        },
+        after: (output) => {
+          const failure = failureOf(output);
+          if (failure) throw new Error(failure);
 
-      const failure = failureOf(output);
-      if (failure) throw new Error(failure);
-      if (withGame && !new RegExp(`Success! App '${SERVER_APP}' (fully installed|already up to date)`).test(output)) {
-        const reason = new RegExp(`Failed to install app '${SERVER_APP}' \\((.+?)\\)`).exec(output)?.[1];
-        throw new Error(`Server update failed: ${reason ?? 'see the Steam log'}`);
-      }
+          // A completed mod may be followed by a failed one. Report only those that SteamCMD
+          // confirmed, once per mod, with the freshly downloaded files and restored mission.
+          const done = new Set([...output.matchAll(/Success\. Downloaded item (\d+)/g)].map((match) => match[1]));
+          pending = pending.filter((id) => {
+            if (!done.has(id)) return true;
+            const notify = observers.get(id);
+            if (notify) observe(id, notify);
+            observers.delete(id);
+            return false;
+          });
+          if (withGame && !new RegExp(`Success! App '${SERVER_APP}' (fully installed|already up to date)`).test(output)) {
+            const reason = new RegExp(`Failed to install app '${SERVER_APP}' \\((.+?)\\)`).exec(output)?.[1];
+            throw new Error(`Server update failed: ${reason ?? 'see the Steam log'}`);
+          }
+        },
+      });
 
       // Large Workshop items regularly time out; SteamCMD resumes them on the next run.
-      pending = pending.filter((id) => !output.includes(`Success. Downloaded item ${id}`));
       if (pending.length === 0) return;
       this.log.push('manager', `Mod download incomplete (${pending.join(', ')}), attempt ${attempt}/${MOD_ATTEMPTS}`);
     }
@@ -250,7 +315,7 @@ export class SteamCmd {
   private login(account: SteamCredentials): string[] {
     const problem = steamAccountProblem(account);
     if (problem) throw new Error(problem);
-    return ['login', account.username, account.password];
+    return ['login', account.username, account.password, ...(account.guardCode ? [account.guardCode] : [])];
   }
 
   private readAcf(relative: string) {
@@ -268,7 +333,7 @@ export class SteamCmd {
    * set aside only while this run itself goes, not while it waits for the runs before it. A run
    * whose `signal` is aborted while it waits never starts.
    */
-  private run(commands: string[][], { idleMs, idleMessage, logged = true, keepMission = false, progress, signal }: RunOptions): Promise<string> {
+  private run(commands: string[][], { idleMs, idleMessage, logged = true, keepMission = false, progress, signal, before, after }: RunOptions): Promise<string> {
     const execute = async () => {
       const script = ['@NoPromptForPassword 1', ...commands.map(scriptLine)];
       const log = (line: string) => this.log.push('steam', line);
@@ -307,9 +372,12 @@ export class SteamCmd {
         fs.rmSync(temp, { recursive: true, force: true });
       }
     };
-    const task = () => {
+    const task = async () => {
       signal?.throwIfAborted();
-      return keepMission ? this.options.keepMission(execute) : execute();
+      before?.();
+      const output = await (keepMission ? this.options.keepMission(execute) : execute());
+      after?.(output);
+      return output;
     };
     const result = this.queue.then(task, task);
     this.queue = result.catch(() => {});

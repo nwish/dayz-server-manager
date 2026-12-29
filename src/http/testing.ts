@@ -31,6 +31,7 @@ import { PlayerTracker } from '../players/tracker.js';
 import { ServerController } from '../server/controller.js';
 import type { Role } from '../shared/roles.js';
 import type { Backup, ConfigPackage, Origin, ServerAction, SetupRequest, Status } from '../shared/types.js';
+import { SteamGuardRequired } from '../steam/steamcmd.js';
 import type { Workshop } from '../steam/workshop.js';
 import { CHEAP_PASSWORDS, FakeRunner, tempDir } from '../testing.js';
 import { UserStore } from '../users.js';
@@ -237,9 +238,12 @@ function runnerGame({ dir, serverDir, store, accounts, logs, eventLog, backups, 
 function serve({ dir, serverDir, accounts, users, store, files, logs, eventLog, backups, packages, crashes }: Foundation, game: Game, envPassword: string, secureCookies: boolean, allowPrivateHooks: boolean) {
   const { controller, maintenance } = game;
   const known = new KnownPlayers(path.join(dir, 'players.json'), () => {});
-  known.seen({ slot: 3, name: 'Cheater', guid: OTHER_GUID });
+  known.left({ slot: 3, name: 'Cheater', guid: OTHER_GUID, since: new Date().toISOString() });
   const steamChecks: string[] = [];
   let steamFailure: string | null = null;
+  /** Steam Guard is on for the account: a check without a code is refused */
+  let steamGuard = false;
+  const guardCodes: (string | undefined)[] = [];
   /** A Steam check waits for this, so a test can look at it while it runs */
   let steamGate: Promise<void> | undefined;
   const hookRequests: { url: string; body: string }[] = [];
@@ -267,10 +271,12 @@ function serve({ dir, serverDir, accounts, users, store, files, logs, eventLog, 
     store,
     steam: {
       installed: true,
-      checkLogin: async ({ username }, progress) => {
+      checkLogin: async ({ username, guardCode }, progress) => {
         steamChecks.push(username);
+        guardCodes.push(guardCode);
         progress?.({ kind: 'login' });
         await steamGate;
+        if (steamGuard && !guardCode) throw new SteamGuardRequired('Steam Guard is on for this account');
         if (steamFailure) throw new Error(steamFailure);
       },
     },
@@ -282,7 +288,7 @@ function serve({ dir, serverDir, accounts, users, store, files, logs, eventLog, 
     controller,
     maintenance,
     files,
-    economy: new Economy(files, () => store.load().content, (id) => path.join(dir, 'workshop', id)),
+    economy: new Economy(files, () => store.load().content, (id) => path.join(dir, 'workshop', id), (content) => void store.saveContent(content)),
     packages,
     events: eventLog,
     hooks: new Hooks({ store: new HookStore(path.join(dir, 'hooks.json')), instance: () => 'Test', server: () => SNAPSHOT, log: () => {}, fetch: hookFetch }),
@@ -342,6 +348,9 @@ function serve({ dir, serverDir, accounts, users, store, files, logs, eventLog, 
     call,
     login,
     failSteam: (message: string | null) => (steamFailure = message),
+    /** Steam Guard is on for the account from now on */
+    guardSteam: () => (steamGuard = true),
+    guardCodes,
     /** Holds every Steam check from now on until the returned function is called. */
     holdSteam: () => {
       let release!: () => void;

@@ -53,13 +53,14 @@ const content = () => store.load().content;
 const files = new ConfigFiles(env.serverDir, () => content().mission);
 // Before anything else: a game update the manager did not see to its end left the mission folder set aside.
 for (const mission of files.putBackMission()) logManager(`Mission folder ${mission} put back after an interrupted game update`);
-const steam = new SteamCmd(
+const steam: SteamCmd = new SteamCmd(
   {
     dir: env.steamcmdDir,
     homeDir: env.steamHomeDir,
     serverDir: env.serverDir,
     credentials: () => ({ username: accounts.values.steamUsername, password: accounts.values.steamPassword }),
     keepMission: (task) => files.keepMission(task),
+    watchModDownload: (id, firstInstall) => economy.watchDownload(id, firstInstall, events.record),
   },
   log,
 );
@@ -90,12 +91,13 @@ const backups = new Backups({
 });
 const crashes = new CrashReports({ dir: env.crashesDir, serverDir: env.serverDir, origin, log: logManager });
 const workshop = new Workshop(() => accounts.values.steamApiKey);
-const economy = new Economy(files, content, (id) => steam.modDir(id));
+const economy = new Economy(files, content, (id) => steam.modDir(id), (next) => void store.saveContent(next));
 const map = new MapService(files, () => content().mission, env.mapDir);
 const tracker = new PlayerTracker();
 const known = new KnownPlayers(env.playersFile, logManager);
-tracker.on('joined', (player) => known.seen(player));
-tracker.on('left', (player) => known.seen(player));
+tracker.on('joined', (player) => known.joined(player));
+tracker.on('left', (player) => known.left(player));
+tracker.onAdopted((players) => known.adopt(players));
 const runner = new RunnerClient({ url: env.runnerUrl, token: env.secrets.runnerToken });
 const controller = new ServerController({
   serverDir: env.serverDir,
@@ -218,7 +220,8 @@ async function shutdown(signal: string): Promise<void> {
   for (const stop of stoppers) stop();
   // The game keeps running in the server container; the next manager takes it over.
   controller.detach();
-  known.flush();
+  // Sessions going stay open in the file: the game runs on and the next manager takes them over.
+  known.flush(true);
   await app.close();
   process.exit(0);
 }

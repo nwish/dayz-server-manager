@@ -11,6 +11,7 @@ import { chatRoutes } from './chat.js';
 import { configRoutes } from './config.js';
 import { dataRoutes } from './data.js';
 import { economyRoutes } from './economy.js';
+import { lootRoutes } from './loot.js';
 import { fileRoutes } from './files.js';
 import { hookRoutes } from './hooks.js';
 import { mapRoutes } from './map.js';
@@ -44,6 +45,7 @@ const ROUTES: Routes[] = [
   fileRoutes,
   economyRoutes,
   mapRoutes,
+  lootRoutes,
   dataRoutes,
   ...MODULE_ROUTES,
 ];

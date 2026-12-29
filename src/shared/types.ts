@@ -61,6 +61,8 @@ export interface ModRef {
   title?: string;
   /** Workshop ids of the items this mod requires */
   requires?: string[];
+  /** Economy files of the mod's Workshop download the server does not use: the Economy page hides them. Paths inside the download. */
+  unusedEconomyFiles?: string[];
 }
 
 /**
@@ -112,6 +114,10 @@ export interface TellRequest {
   message: string;
 }
 
+/** What the known players are ordered by, the greatest first. */
+export const KNOWN_SORTS = ['lastSeen', 'sessions', 'playtime'] as const;
+export type KnownSort = (typeof KNOWN_SORTS)[number];
+
 /** A player who has been on the server, kept in `players.json`. */
 export interface KnownPlayer {
   /** BattlEye GUID */
@@ -122,6 +128,10 @@ export interface KnownPlayer {
   names: string[];
   /** The last join or leave */
   lastSeen: string;
+  /** How often the player joined */
+  sessions: number;
+  /** Total time connected, from join to leave, in milliseconds; a session still going counts up to now */
+  playtimeMs: number;
 }
 
 /** An entry of BattlEye's ban list. */
@@ -255,7 +265,8 @@ export interface Accounts {
 
 /** A change to the accounts; left-out fields stay as they are, an empty key or admin password removes it. */
 export interface AccountsUpdate {
-  steam?: { username: string; password: string };
+  /** `guardCode`: the Steam Guard code of the e-mail Steam sent or the authenticator app, for an account that has Steam Guard on; it is used for the check and never saved */
+  steam?: { username: string; password: string; guardCode?: string };
   steamApiKey?: string;
   adminPassword?: string;
 }
@@ -450,6 +461,9 @@ export interface Progress {
   bytes?: { done: number; total: number };
 }
 
+/** The mods a start of the server reads, in load order. */
+export type StartedMods = Record<'mods' | 'serverMods', Pick<ModRef, 'id' | 'name'>[]>;
+
 export interface Status {
   /** Server name, player limit and mission from the config, for those who may not read the config */
   name: string;
@@ -479,6 +493,8 @@ export interface Status {
   lastError: string | null;
   /** Something was changed while the server was up that only the next start applies */
   restartNeeded: boolean;
+  /** The mod lists the running server started with; null while it is down */
+  startedMods: StartedMods | null;
   players: Player[];
   restart: RestartPlan | null;
   updates: UpdateState;
@@ -699,6 +715,8 @@ export type ConfigCheck = { state: 'checked'; findings: Finding[] } | { state: '
 export type ShippedFile = {
   /** Path inside the mod's download */
   path: string;
+  /** Marked as not used on this server: hidden from the list unless asked for */
+  unused: boolean;
 } & (
   | {
       type: string;
@@ -707,6 +725,8 @@ export type ShippedFile = {
        * ships: this file is then left out on purpose and needs no attention.
        */
       replaced: boolean;
+      /** Number of entries, where the type has countable ones */
+      entries: number | null;
     }
   | { mergeInto: string }
 );
@@ -748,6 +768,25 @@ export interface EconomyOverview {
   /** In the order cfgeconomycore.xml registers them */
   unsorted: EconomyFolder[];
   vanilla: VanillaReport;
+}
+
+/**
+ * An economy file as the viewer shows it before it is added to a folder: what it is, what is in
+ * it, and why adding it would be refused. Nothing of it is written.
+ */
+export interface EconomyPreview {
+  name: string;
+  /** By its root element: loaded as a list of `type`, entries to merge into `mergeInto` by hand, or neither */
+  kind: { type: string } | { mergeInto: string } | null;
+  /** Number of entries, where the type has countable ones and the file is valid XML */
+  entries: number | null;
+  /** The message of the refusal an add would answer with, or null when it would work */
+  refusal: string | null;
+  /** Bytes of the whole file */
+  size: number;
+  /** The beginning of the file when it is long, see `truncated` */
+  text: string;
+  truncated: boolean;
 }
 
 export interface VanillaReport {
@@ -960,3 +999,79 @@ export interface MapData {
   /** One line for each file that is missing or could not be read */
   problems: string[];
 }
+
+/** The six flags of a loot type. A missing attribute counts as off. */
+export interface LootFlags {
+  countInCargo: boolean;
+  countInHoarder: boolean;
+  countInMap: boolean;
+  countInPlayer: boolean;
+  crafted: boolean;
+  deloot: boolean;
+}
+
+/**
+ * One `<type name="...">` of a types file, as the editor works with it. A number the type does not
+ * set, and flags or a category it does not have, are null; the game then uses its own defaults.
+ * `usage`, `value` and `tag` keep the entries that name a flag; entries with a `user` attribute stay as they are in the file.
+ */
+export interface LootType {
+  name: string;
+  nominal: number | null;
+  lifetime: number | null;
+  restock: number | null;
+  min: number | null;
+  quantmin: number | null;
+  quantmax: number | null;
+  cost: number | null;
+  flags: LootFlags | null;
+  category: string | null;
+  usage: string[];
+  value: string[];
+  tag: string[];
+}
+
+/** A types file of the mission: `db/types.xml` or one registered in cfgeconomycore.xml. */
+export interface LootFile {
+  /** Relative to the server folder, like `EconomyFile.path` */
+  path: string;
+  /** Relative to the mission, for display */
+  name: string;
+  /** Number of types that are not commented out */
+  entries: number;
+}
+
+/** The names cfglimitsdefinition.xml defines, which the editor offers for the lists of a type. */
+export interface LootLists {
+  categories: string[];
+  usages: string[];
+  values: string[];
+  tags: string[];
+}
+
+export interface LootOverview {
+  /** `db/types.xml` first, then the registered files in order; only those that exist */
+  files: LootFile[];
+  lists: LootLists;
+}
+
+/** The types of one file with the revision they were read at. */
+export interface LootContent {
+  revision: string;
+  types: LootType[];
+  /** Names that occur more than once; the game uses the last entry, and so does an edit */
+  duplicates: string[];
+}
+
+/**
+ * A save of loot types: `set` replaces a type of that name or adds it at the end, `remove` deletes
+ * the types of those names. Everything else in the file stays as it is. `revision` is the one read;
+ * a file changed since is refused with `stale`.
+ */
+export interface LootSave {
+  path: string;
+  revision: string;
+  set: LootType[];
+  remove: string[];
+}
+

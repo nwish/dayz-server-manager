@@ -86,10 +86,13 @@ are never followed.
 | `GET /api/workshop/search?q=&page=` | config | Search the DayZ Workshop; `configured: false` without an API key. |
 | `GET /api/files` | config | The tree of config files. |
 | `GET /api/files/content?path=` | config | `{ content, revision }` of a file. |
+| `GET /api/files/download?path=` | config | A file of the tree as a download, whatever its type or size; the version on the server. `404` when there is no such file. |
 | `PUT /api/files/content` | config | `{ path, content, revision, force? }`: `revision` is the one the editor loaded, `409` with `stale: true` when the file changed since; `null` creates a file, `409` when it exists. Answers the new `revision`. Malformed XML or JSON gives `422` with `line` unless `force`. |
 | `DELETE /api/files?path=` | config | Delete a file. |
-| `GET /api/economy` | config | `{ mods, misc, unsorted, vanilla }`: every mod in load order with `{ id, title, folder, files, shipped }` (a shipped file is `{ path, type, replaced }` or `{ path, mergeInto }`; `replaced` when the folder loads a list of that type that is not one of the download's), `misc` and every other registered folder as `{ folder, files }`, and the vanilla check `{ references, missing }`. A file is `{ name, type, path, exists, entries }`; a shipped file `{ path }` with its `type` or the `mergeInto` file. |
+| `GET /api/economy` | config | `{ mods, misc, unsorted, vanilla }`: every mod in load order with `{ id, title, folder, files, shipped }` (a shipped file is `{ path, type, entries, replaced, unused }` or `{ path, mergeInto, unused }`; `entries` as for a file, `null` where the type has no countable ones; `replaced` when the folder loads a list of that type that is not one of the download's; `unused` when it is marked as not used, see `POST /api/economy/unused`), `misc` and every other registered folder as `{ folder, files }`, and the vanilla check `{ references, missing }`. A file is `{ name, type, path, exists, entries }`; a shipped file `{ path }` with its `type` or the `mergeInto` file. |
 | `POST /api/economy/files` | config | `{ modId, name, content }`: add and register a new file in the mod's folder, or in `misc/` for `modId: null`. `{ modId, path }`: add a file from the mod's Workshop download. `409` when the folder has a file of that name. |
+| `POST /api/economy/preview` | config | The same bodies as `POST /api/economy/files`, but nothing is written, no event is recorded and no restart is noted. Answers `{ name, kind, entries, refusal, size, text, truncated }`: `kind` is `{ type }` for a file the game loads, `{ mergeInto }` for one to merge by hand and `null` for neither; `entries` counts the named entries of a valid file where the type has them; `refusal` is the message an add would answer with, or `null`; `text` is at most the first 400,000 characters (`truncated`), `size` the bytes of the whole file. `{ modId, path }` reads a `.xml` file of the mod's Workshop download (`404` when it is not there, `400` for any other file). |
+| `POST /api/economy/unused` | config | `{ modId, path, unused }`: mark a file of the mod's Workshop download as not used (`unused: true`) or as used again. The mark is kept on the mod in `content.yaml` as `unusedEconomyFiles`, and no restart is noted. Answers the economy as `GET /api/economy` does. `404` when the mod is not in the mod list, or the file is not in the download; `400` for a file that is not `.xml`; `422` while `content.yaml` is not valid. Taking a mark back always works, also after the file is gone. |
 | `DELETE /api/economy/files?folder=&name=` | config | Delete a file and its registration. |
 | `POST /api/economy/folders/move` | config | `{ from, modId }`: move a folder's files into the mod's folder, or into `misc/` for `modId: null`. `409`, and nothing moved, when a name is taken there. |
 | `POST /api/economy/vanilla` | config | Add the missing vanilla types as a new file in `misc/`. |
@@ -97,6 +100,9 @@ are never followed.
 | `GET /api/map/data` | config | `{ spawnPoints, events, areas, problems }` of the mission's spawn files, in world metres (`x` east, `z` north): `{ section, group, x, z }` for `cfgplayerspawnpoints.xml`, `{ event, x, z, a }` for `cfgeventspawns.xml` and `{ name, x, z, radius }` for `cfgeffectarea.json`. A missing or unreadable file leaves its list empty and is named in `problems`. `404` for a mission of an unknown map. |
 | `GET /api/map/tiles/:map/:z/:x/:y` | config | One tile picture of an uploaded map package (see [Map](map.md#map-tiles)); cached by the browser for a day. `404` for a tile outside the tile grid, deeper than the tiles go or that the package lacks, for an unknown map and for a map without an uploaded package. |
 | `POST /api/map/tiles` | config | The raw `.tar.gz` of a map package, sent as `application/gzip` (see [Map](map.md#the-package)): replaces the tiles kept for the map the package is of, and answers `{ map, tiles, maxZoom }`. `400` for a package that is not valid, `413` above 512 MB, `409` while another is being unpacked. The upload is recorded as an event. |
+| `GET /api/loot` | config | `{ files, lists }`: the types files of the mission that exist (`db/types.xml`, then the registered ones) as `{ path, name, entries }`, and the names `cfglimitsdefinition.xml` defines (`categories`, `usages`, `values`, `tags`). |
+| `GET /api/loot/types?path=` | config | `{ revision, types, duplicates }` of one file of `GET /api/loot`; `404` for any other path. A type is `{ name, nominal, lifetime, restock, min, quantmin, quantmax, cost, flags, category, usage, value, tag }`, a number or `flags` null when the file does not set it. |
+| `PATCH /api/loot/types` | config | `{ path, revision, set, remove }`: `set` replaces the type of that name (the last one) or adds it, `remove` deletes types by name; nothing else in the file changes. Answers like `GET`. `409` with `stale` when the file changed since `revision`, `400` for a name with `"`, `<`, `>` or `&` or a name in both lists. |
 
 ### Mod modules
 
@@ -129,7 +135,7 @@ A hook is returned with the host of its URL and `secretSet`, never with the URL 
 
 | Route | Access | Purpose |
 | --- | --- | --- |
-| `GET /api/players/known?q=` | players | Search known players by name or GUID, at most 100 results. |
+| `GET /api/players/known?q=&sort=` | players | Search known players by name or GUID, at most 100 results, the greatest first by `sort`: `lastSeen` (the default), `sessions` or `playtime`. `playtimeMs` counts a session still going up to now. |
 | `POST /api/players/message` | players | `{ message }` to everyone. |
 | `POST /api/players/<slot>/message` | players | `{ guid, message }` to one player. |
 | `POST /api/players/<slot>/kick` | players | `{ guid, reason }`. |
